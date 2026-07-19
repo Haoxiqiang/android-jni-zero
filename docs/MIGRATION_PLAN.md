@@ -9,8 +9,9 @@
 - 业务代码通过 `<ClassName>Jni.get()` 调用，不直接书写 JNI symbol。
 - C++ 只实现生成 header 给出的 `JNI_<Class>_<Method>` 接口。
 - 生成代码、运行时和业务代码各自有明确所有权，升级时可以独立核对。
+- 新增普通 JNI 类时，开发者只写 Java 声明和 C++ 实现，不维护逐类构建映射。
 
-实现优先级按“本工程是否实际需要”决定。没有明确使用方的 Chromium 能力不进入迁移范围。
+开发者友好和消除手工映射是第一优先级。实现范围仍按“本工程是否实际需要”决定；没有明确使用方的 Chromium 能力不进入迁移范围。
 
 ## 使用边界
 
@@ -62,7 +63,7 @@ third_party/jni_zero/
   java/                      本工程使用的 annotations/runtime
   *.h / *.cc                 最小 C++ runtime
 build-logic/                 仅供本仓库使用的 AGP 插件
-jni-zero-bindings.txt        Gradle/CMake 共享的业务 binding 清单
+tools/jni_zero_codegen.py    Gradle/CMake 共用的自动发现与生成 façade
 app/                         业务调用与 C++ 实现
 ```
 
@@ -88,7 +89,7 @@ app/                         业务调用与 C++ 实现
 
 当前结果：生成器、Java API、C++ runtime、`LICENSE` 与 `REVISION` 已按 allowlist 内置；Gradle/CMake 已切换到仓库相对路径，普通构建不联网。已在现有工作区完成离线 Debug 四 ABI 构建，仍需用全新 checkout 完成最终独立环境验收。
 
-## 阶段 C：统一绑定声明（已完成）
+## 阶段 C：统一绑定声明（过渡阶段，已完成）
 
 仓库根目录的 `jni-zero-bindings.txt` 是业务 binding 的唯一构建声明，表达：
 
@@ -99,7 +100,19 @@ app/                         业务调用与 C++ 实现
 
 namespace 不在清单重复填写，由 Java package / `@JNINamespace` 直接定义。Gradle task 与 CMake codegen 都从清单获取相同输入和 flags；清单只描述本工程需要的字段，不设计成通用 DSL。
 
-验收结果：现有 `JniZeroDemo` 已移除 Gradle/CMake 双重 source 声明。新增 JNI 类只增加 Java/C++ 业务实现和一条 binding 声明，不需要复制生成器参数。
+验收结果：现有 `JniZeroDemo` 已移除 Gradle/CMake 双重 source 声明。该阶段证明了两条生成链路可以共享同一事实来源，但逐类清单仍然暴露构建细节，将由下一阶段替代。
+
+## 阶段 C2：注解驱动的自动映射（下一优先级）
+
+以 Java 注解为 JNI source 的唯一事实来源：
+
+1. 用项目自有 codegen façade统一完成 source discovery、basename 推导、固定 flags 和上游生成。
+2. Gradle 默认扫描模块 `src/main/java`，不要求开发者配置 Java 文件。
+3. CMake只按 native target 和 Java root 配置一次，不逐类声明 codegen。
+4. 生成机器 binding report 用于诊断，不作为手写输入提交。
+5. 删除 `jni-zero-bindings.txt`、Gradle binding parser 和 CMake清单解析。
+
+验收标准：新增或删除 JNI 类时，只修改 Java/C++ 业务文件；Gradle、CMake 和清单零改动。详细设计和回归矩阵见 [开发者无感知改进计划](DEVELOPER_EXPERIENCE_PLAN.md)。
 
 ## 阶段 D：迁移实际业务
 

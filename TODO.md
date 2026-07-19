@@ -2,6 +2,20 @@
 
 本清单只服务当前独立工程。`P0` 是达到“脱离 Chromium checkout、可在本工程稳定复用”的必做项；可选能力只有出现真实业务需求才进入实现。
 
+## P0：开发者无感知
+
+- [ ] 实现 Gradle/CMake 共用的自动发现与 codegen façade。
+- [ ] 默认发现模块 `src/main/java` 中真实使用 JNI Zero 注解的文件。
+- [ ] 忽略普通 Java 文件、注释和字符串中的伪注解。
+- [ ] 从 Java 文件名推导 header basename，并明确报告重复 basename。
+- [ ] 将 per-file generator flags 集中到 façade，删除 Gradle/CMake 参数复制。
+- [ ] 将 native target 降为模块级一次性配置，不逐 JNI 类映射。
+- [ ] 生成有序的机器 binding report，仅用于诊断和测试。
+- [ ] 删除 `jni-zero-bindings.txt`、`JniZeroBindings` 和对应手写 DSL。
+- [ ] 新增/删除 JNI 类时正确清理输出并使增量任务失效。
+- [ ] 添加自动发现的正向、忽略、伪注解和重复类名测试。
+- [ ] 在零逐类配置下复验 golden、C++ compile、四 ABI、R8、设备运行和 configuration cache。
+
 ## 已完成
 
 - [x] 分析 Chromium JNI Zero README、本地生成器、GN rules、sample 与 runtime。
@@ -24,8 +38,8 @@
 - [x] 将 Gradle/CMake 输入切换为仓库内相对路径。
 - [x] 删除正常构建对 `chromiumSrcDir` 和外部 Chromium checkout 的依赖。
 - [x] 增加显式上游同步说明；普通构建禁止隐式联网或自动更新。
-- [x] 定义一份最小 binding 清单，同时驱动 Gradle 与 CMake。
-- [x] 让新增 JNI 类只需要一条 binding 声明，不重复填写 generator flags。
+- [x] 用最小 binding 清单消除 Gradle/CMake 双重 source 声明（过渡实现）。
+- [x] 让过渡实现中的新增 JNI 类只需要一条 binding 声明，不重复填写 generator flags。
 - [x] 为已承诺能力添加 generator golden test。
 - [x] 添加 C++ compile test，覆盖缺失实现和错误签名。
 - [x] 添加 Release + R8 双向调用测试。
@@ -46,7 +60,7 @@
 ## 按需候选，不预先实现
 
 - [ ] 有真实复杂类型调用时：为指定类型增加 `@JniType` converter 和测试。
-- [ ] 出现多个 Android library 时：扩展 binding 清单的模块归属。
+- [ ] 出现多个 Android library 时：增加模块级 source root 与 native target 分组。
 - [ ] 出现 flavor 专属 JNI 时：增加 variant/source-set 选择。
 - [ ] 业务测试需要 native mock 时：验证并保留 `setInstanceForTesting()`。
 - [ ] 需要调用 system Java class 时：只生成所需 class 的 header。
