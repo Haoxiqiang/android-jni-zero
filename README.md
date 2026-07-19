@@ -84,6 +84,10 @@ app/build/reports/jniZero/bindings.json
 
 不支持的类型或声明会在生成阶段明确失败，不回退 Python。instance callback、任意业务 object converter、flavor source set、多模块 native target 等只有出现真实需求后才扩展并补测试。
 
+为保证一个 Java 方法稳定对应一个 C++ symbol，每个类只允许一个 nested
+`@NativeMethods` interface，native/callback 方法不允许重载，native 声明不能带方法体，
+声明 native 的类必须处于命名 package。违反边界时错误会包含源码路径、行和列。
+
 明确不做 `generate-final`、`GEN_JNI`、multiplexing、hashed names、jar/AAR 扫描、manual registration、dynamic feature、package rewriting 或通用 Maven/AAR/Prefab 发布。
 
 ## 验证与升级

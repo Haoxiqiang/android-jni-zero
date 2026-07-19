@@ -20,6 +20,7 @@
 - [x] 删除 Gradle/CMake 的 Python调用和不再需要的 vendored Python文件。
 - [x] 新增/删除 JNI 类时正确清理输出并使增量任务失效。
 - [x] 添加自动发现的正向、忽略、伪注解和重复类名测试。
+- [x] 对非法 `@NativeMethods` 容器、方法体、重载、默认 package 和不支持类型提供源码位置诊断。
 - [x] 在无 Python、零逐类配置下复验 golden、直接 CMake task、四 ABI、R8、设备运行和 configuration cache。
 
 ## 已完成

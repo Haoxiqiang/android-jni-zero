@@ -40,6 +40,58 @@ public final class JniZeroCodegenSelfTest {
         } catch (JniZeroCodegen.CodegenException expected) {
             require(expected.getMessage().contains("Duplicate JNI header basename Demo"), "unexpected duplicate diagnostic");
         }
+
+        expectFailure(
+                root,
+                "InvalidContainer.java",
+                "package sample; final class InvalidContainer { @org.jni_zero.NativeMethods abstract static class Natives { abstract int x(); } }",
+                "InvalidContainer.java:1:",
+                "@NativeMethods must annotate a nested interface");
+        expectFailure(
+                root,
+                "Overloaded.java",
+                "package sample; final class Overloaded { @org.jni_zero.NativeMethods interface Natives { int x(); int x(int value); } }",
+                "Overloaded.java:1:",
+                "overloaded or duplicate @NativeMethods method is not supported: x");
+        expectFailure(
+                root,
+                "UnsupportedType.java",
+                "package sample; final class UnsupportedType { @org.jni_zero.NativeMethods interface Natives { java.util.List x(); } }",
+                "UnsupportedType.java:1:",
+                "Unsupported JNI Zero type: java.util.List");
+        expectFailure(
+                root,
+                "NativeBody.java",
+                "package sample; final class NativeBody { @org.jni_zero.NativeMethods interface Natives { default int x() { return 1; } } }",
+                "NativeBody.java:1:",
+                "@NativeMethods declarations must not have a method body: x");
+        expectFailure(
+                root,
+                "DefaultPackage.java",
+                "final class DefaultPackage { @org.jni_zero.NativeMethods interface Natives { int x(); } }",
+                "DefaultPackage.java:1:",
+                "JNI classes that declare @NativeMethods must have a package");
+    }
+
+    private static void expectFailure(Path root, String filename, String source, String... messageParts)
+            throws Exception {
+        Path input = root.resolve("invalid").resolve(filename);
+        Files.createDirectories(input.getParent());
+        Files.writeString(input, source);
+        try {
+            JniZeroCodegen.generate(
+                    new JniZeroCodegen.Request(
+                            List.of(input),
+                            root.resolve("invalid-java"),
+                            root.resolve("invalid-headers"),
+                            root.resolve("invalid-report.json")));
+            throw new AssertionError(filename + " was accepted");
+        } catch (JniZeroCodegen.CodegenException expected) {
+            for (String part : messageParts) {
+                require(expected.getMessage().contains(part),
+                        "diagnostic for " + filename + " omitted: " + part + "\n" + expected.getMessage());
+            }
+        }
     }
 
     private static void require(boolean condition, String message) {

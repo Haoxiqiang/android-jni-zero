@@ -5,6 +5,7 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.Tree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.Trees;
 import java.io.IOException;
@@ -66,14 +67,37 @@ public final class JniZeroCodegen {
                     String namespace = annotationValue(clazz.getModifiers(), "JNINamespace");
                     List<Method> callbacks = methodsWithAnnotation(clazz, "CalledByNative", unit, trees);
                     List<Method> natives = new ArrayList<>();
+                    int nativeInterfaceCount = 0;
                     for (var member : clazz.getMembers()) {
                         if (member instanceof ClassTree nested && hasAnnotation(nested.getModifiers(), "NativeMethods")) {
+                            nativeInterfaceCount++;
+                            if (nested.getKind() != Tree.Kind.INTERFACE) {
+                                throw new CodegenException(location(unit, nested, trees)
+                                        + ": @NativeMethods must annotate a nested interface");
+                            }
                             for (var nestedMember : nested.getMembers()) {
-                                if (nestedMember instanceof MethodTree method) natives.add(method(method, unit, trees));
+                                if (nestedMember instanceof MethodTree method) {
+                                    if (method.getBody() != null) {
+                                        throw new CodegenException(location(unit, method, trees)
+                                                + ": @NativeMethods declarations must not have a method body: "
+                                                + method.getName());
+                                    }
+                                    natives.add(method(method, unit, trees));
+                                }
                             }
                         }
                     }
+                    if (nativeInterfaceCount > 1) {
+                        throw new CodegenException(location(unit, clazz, trees)
+                                + ": only one nested @NativeMethods interface is supported per class");
+                    }
+                    validateUniqueMethodNames(natives, "@NativeMethods", unit, clazz, trees);
+                    validateUniqueMethodNames(callbacks, "@CalledByNative", unit, clazz, trees);
                     if (!callbacks.isEmpty() || !natives.isEmpty()) {
+                        if (pkg.isEmpty() && !natives.isEmpty()) {
+                            throw new CodegenException(location(unit, clazz, trees)
+                                    + ": JNI classes that declare @NativeMethods must have a package");
+                        }
                         if (namespace == null) namespace = "";
                         result.add(new Binding(pkg, clazz.getSimpleName().toString(), namespace, natives, callbacks));
                     }
@@ -102,6 +126,22 @@ public final class JniZeroCodegen {
             }
         }
         return result;
+    }
+
+    private static void validateUniqueMethodNames(
+            List<Method> methods,
+            String annotation,
+            CompilationUnitTree unit,
+            ClassTree clazz,
+            Trees trees) {
+        for (int i = 0; i < methods.size(); i++) {
+            for (int j = i + 1; j < methods.size(); j++) {
+                if (methods.get(i).name().equals(methods.get(j).name())) {
+                    throw new CodegenException(location(unit, clazz, trees) + ": overloaded or duplicate "
+                            + annotation + " method is not supported: " + methods.get(i).name());
+                }
+            }
+        }
     }
 
     private static Method method(MethodTree tree, CompilationUnitTree unit, Trees trees) {
