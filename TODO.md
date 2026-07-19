@@ -56,13 +56,13 @@
 
 ## 业务迁移
 
-- [ ] 盘点本工程现有 JNI 边界和 native library 加载顺序。
-- [ ] 标记每个 Java object / native object 的 owner 与销毁路径。
-- [ ] 选择一个没有手工注册的叶子 JNI 调用作为首个迁移目标。
-- [ ] Java 改为 nested `@NativeMethods`，C++ 按生成 header 实现。
-- [ ] 每完成一组迁移即删除对应手写 JNI glue。
-- [ ] 为每组迁移增加至少一个运行或编译期验证。
-- [ ] 全部迁移完成后，文档中的 Java API 直接作为 JNI 边界说明。
+- [x] 盘点本示例现有 JNI 边界和 native library 加载顺序。
+- [x] 标记每个 Java object / native object 的 owner 与销毁路径；当前没有跨调用 native owner。
+- [x] 选择无手工注册的 `JniZeroDemo` 作为叶子迁移基线。
+- [x] Java 使用 nested `@NativeMethods`，C++ 按生成 header 实现。
+- [x] 当前示例不存在遗留手写 `Java_*` glue 或 `RegisterNatives()`。
+- [x] 为当前边界增加 compile、golden、R8 与设备运行验证。
+- [x] 在 `docs/JNI_BOUNDARIES.md` 固化当前示例的边界、加载顺序和所有权；其他应用需重新盘点。
 
 ## 按需候选，不预先实现
 

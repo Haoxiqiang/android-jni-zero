@@ -122,4 +122,4 @@ Chromium checkout 或当前工作区的历史产物。
 
 升级 AGP 时必须重新验证插件编译、直接 CMake task、configuration cache、四 ABI、golden、R8 和设备运行。上游 runtime 来源固定在 `third_party/jni_zero/REVISION`；同步规则见 `third_party/jni_zero/README.md`。
 
-更多设计背景见 [JVM Codegen 迁移记录](docs/JVM_CODEGEN_PLAN.md)、[开发者体验设计](docs/DEVELOPER_EXPERIENCE_PLAN.md) 和 [Chromium 实现分析](docs/CHROMIUM_ANALYSIS.md)。
+更多设计背景见 [当前 JNI 边界与所有权](docs/JNI_BOUNDARIES.md)、[JVM Codegen 迁移记录](docs/JVM_CODEGEN_PLAN.md)、[开发者体验设计](docs/DEVELOPER_EXPERIENCE_PLAN.md) 和 [Chromium 实现分析](docs/CHROMIUM_ANALYSIS.md)。
