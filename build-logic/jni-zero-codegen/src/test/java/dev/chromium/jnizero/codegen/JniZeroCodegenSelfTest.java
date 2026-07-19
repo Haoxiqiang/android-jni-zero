@@ -3,6 +3,7 @@ package dev.chromium.jnizero.codegen;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import javax.tools.ToolProvider;
 
 /** Dependency-free smoke tests so the included build remains fully offline. */
@@ -122,6 +123,8 @@ public final class JniZeroCodegenSelfTest {
         }
 
         verifyStandardTypeMatrix(root);
+        verifyTemplateContracts();
+        verifyCppMacroWriter();
     }
 
     private static void verifyStandardTypeMatrix(Path root) throws Exception {
@@ -149,7 +152,7 @@ public final class JniZeroCodegenSelfTest {
             {"Object", "Object", "Object", "jobject", "Ljava/lang/Object;"},
             {"ObjectArray", "Object[]", "Object", "jobject", "[Ljava/lang/Object;"},
         };
-        Object[] implementedTypes = Class.forName("dev.chromium.jnizero.codegen.JniZeroCodegen$Type").getEnumConstants();
+        Object[] implementedTypes = JniType.values();
         require(implementedTypes.length == types.length + 1,
                 "the supported Type enum changed without a complete standard-type test case");
         require(java.contains("private static native void nativeDoNothing();"), "void proxy mapping is missing");
@@ -177,6 +180,43 @@ public final class JniZeroCodegenSelfTest {
         require(json.contains("\"nativeMethodCount\": 12"), "standard report native count is wrong");
         require(json.contains("\"calledByNativeCount\": 12"), "standard report callback count is wrong");
         compileGeneratedProxy(root, source, proxy);
+    }
+
+    private static void verifyTemplateContracts() {
+        require(
+                StrictTemplate.renderText("test", "Hello ${name}!", Map.of("name", "${value}\\path"))
+                        .equals("Hello ${value}\\path!"),
+                "template replacement corrupted dollar or backslash characters");
+        expectCodegenFailure(
+                () -> StrictTemplate.renderText("missing", "${required}", Map.of()),
+                "requires missing value: required");
+        expectCodegenFailure(
+                () -> StrictTemplate.renderText(
+                        "unused", "${used}", Map.of("used", "x", "zExtra", "y", "aExtra", "z")),
+                "received unused values: [aExtra, zExtra]");
+        expectCodegenFailure(
+                () -> StrictTemplate.renderText("invalid", "${not-valid}", Map.of()),
+                "invalid or unresolved placeholder");
+    }
+
+    private static void verifyCppMacroWriter() {
+        CppMacroWriter macro = new CppMacroWriter("#define EXAMPLE()");
+        macro.line("first");
+        macro.block("second\nthird\n");
+        require(
+                macro.render().equals("#define EXAMPLE() \\\nfirst\\\nsecond\\\nthird\\\n\n"),
+                "C++ macro continuation formatting changed");
+        expectCodegenFailure(() -> macro.line("already-continued\\"), "must not contain continuations");
+        expectCodegenFailure(() -> macro.block("missing-final-lf"), "must end with an LF newline");
+    }
+
+    private static void expectCodegenFailure(Runnable action, String messagePart) {
+        try {
+            action.run();
+            throw new AssertionError("expected codegen failure containing: " + messagePart);
+        } catch (JniZeroCodegen.CodegenException expected) {
+            require(expected.getMessage().contains(messagePart), "unexpected codegen failure: " + expected.getMessage());
+        }
     }
 
     private static void compileGeneratedProxy(Path root, Path source, Path proxy) throws Exception {

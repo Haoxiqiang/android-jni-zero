@@ -34,17 +34,24 @@ CMake只消费 AGP 已生成的 header，不再运行 Python、Java CLI 或另�
 build-logic/
   jni-zero-codegen/
     src/main/java/dev/chromium/jnizero/codegen/
-      parser/                 JDK Java Compiler API -> IR
-      model/                  与 AGP/CMake 无关的 JNI binding model
-      java/                   Java proxy emitter
-      cpp/                    shared/unshared header emitter
-      report/                 诊断 report
+      JniZeroCodegen.java     稳定入口与生成流程编排
+      JniSourceParser.java    JDK Java Compiler API -> IR
+      Binding/Jni*.java       与 AGP/CMake 无关的 package-private JNI model
+      JavaProxyEmitter.java   Java proxy emitter
+      CppHeaderEmitter.java   shared/unshared header emitter
+      CppMacroWriter.java     C++ 宏续行与格式约束
+      BindingReportWriter.java 诊断 report
+      StrictTemplate.java     零依赖命名占位符渲染器
+    src/main/resources/dev/chromium/jnizero/codegen/templates/
+      *.tpl                   可独立阅读的 Java/C++/JSON 输出骨架
   src/main/java/dev/chromium/jnizero/
     GenerateJniZeroTask.java  Gradle 输入输出与 codegen 调用
     JniZeroPlugin.java        AGP variant/source wiring
 ```
 
 `jni-zero-codegen` 不依赖 AGP。AGP 插件依赖它并直接调用 Java API，这样解析/生成逻辑可以单元测试，也不会被 Gradle task 生命周期污染。
+
+模板只定义输出结构，不包含循环、条件或表达式；所有语义判断保留在 typed emitter 中。模板维护约束见 `CODEGEN_TEMPLATES.md`。
 
 ## 支持子集
 

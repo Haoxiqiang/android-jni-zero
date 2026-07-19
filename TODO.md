@@ -25,6 +25,10 @@
 - [x] 对全部 primitive array 和任意业务 object 保持明确的生成期负向覆盖。
 - [x] 在 Debug APK/ART 上运行全部 12 个受支持类型的 Java → C++ → Java round-trip matrix。
 - [x] 在无 Python、零逐类配置下复验 golden、直接 CMake task、四 ABI、R8、设备运行和 configuration cache。
+- [x] 将 parser、JNI model、Java/C++/report emitter 从单体 `JniZeroCodegen` 中拆分。
+- [x] 使用零依赖严格资源模板替代多行 Java/C++ 字符串拼接，模板禁止逻辑并校验缺失/多余占位符。
+- [x] 使用 `CppMacroWriter` 统一生成 C++ 宏续行，禁止 emitter 手写 `\\\n`。
+- [x] 为模板契约、特殊替换字符、宏续行与文件结尾补充 JVM 自测，并保持 reviewed golden 字节级一致。
 
 ## 已完成
 

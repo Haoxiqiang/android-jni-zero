@@ -1,0 +1,6 @@
+static ${returnType} Java_${className}_${methodName}(JNIEnv* env${parameters}) {
+  static std::atomic<jmethodID> cached_method_id(nullptr);
+  jclass clazz = ${classAccessor}(env);
+  ::jni_zero::internal::JniJavaCallContext<true> call_context;
+  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(env, clazz, "${methodName}", "${descriptor}", &cached_method_id);
+${callBody}}
