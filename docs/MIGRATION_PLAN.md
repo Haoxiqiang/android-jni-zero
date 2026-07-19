@@ -10,6 +10,7 @@
 - C++ 只实现生成 header 给出的 `JNI_<Class>_<Method>` 接口。
 - 生成代码、运行时和业务代码各自有明确所有权，升级时可以独立核对。
 - 新增普通 JNI 类时，开发者只写 Java 声明和 C++ 实现，不维护逐类构建映射。
+- AGP task 直接实现并调用 JVM codegen，生产构建不启动 Python。
 
 开发者友好和消除手工映射是第一优先级。实现范围仍按“本工程是否实际需要”决定；没有明确使用方的 Chromium 能力不进入迁移范围。
 
@@ -59,11 +60,11 @@
 third_party/jni_zero/
   REVISION
   LICENSE
-  *.py / codegen/            Python 生成器及其直接依赖
   java/                      本工程使用的 annotations/runtime
   *.h / *.cc                 最小 C++ runtime
-build-logic/                 仅供本仓库使用的 AGP 插件
-tools/jni_zero_codegen.py    Gradle/CMake 共用的自动发现与生成 façade
+build-logic/
+  jni-zero-codegen/          纯 JVM parser、IR 与 Java/C++ emitters
+  ...                        仅供本仓库使用的 AGP adapter
 app/                         业务调用与 C++ 实现
 ```
 
@@ -106,13 +107,13 @@ namespace 不在清单重复填写，由 Java package / `@JNINamespace` 直接�
 
 以 Java 注解为 JNI source 的唯一事实来源：
 
-1. 用项目自有 codegen façade统一完成 source discovery、basename 推导、固定 flags 和上游生成。
+1. 将当前支持的 JNI Zero 解析和生成能力直接移植为纯 JVM codegen。
 2. Gradle 默认扫描模块 `src/main/java`，不要求开发者配置 Java 文件。
-3. CMake只按 native target 和 Java root 配置一次，不逐类声明 codegen。
+3. AGP task 同时生成 Java 和 headers；CMake只消费输出，不运行生成器。
 4. 生成机器 binding report 用于诊断，不作为手写输入提交。
-5. 删除 `jni-zero-bindings.txt`、Gradle binding parser 和 CMake清单解析。
+5. 删除 `jni-zero-bindings.txt`、Gradle/CMake清单解析和生产构建的 Python依赖。
 
-验收标准：新增或删除 JNI 类时，只修改 Java/C++ 业务文件；Gradle、CMake 和清单零改动。详细设计和回归矩阵见 [开发者无感知改进计划](DEVELOPER_EXPERIENCE_PLAN.md)。
+验收标准：新增或删除 JNI 类时，只修改 Java/C++ 业务文件；Gradle、CMake 和清单零改动；在没有 Python 的环境完成构建。详细设计见 [开发者无感知改进计划](DEVELOPER_EXPERIENCE_PLAN.md) 和 [JVM Codegen 迁移计划](JVM_CODEGEN_PLAN.md)。
 
 ## 阶段 D：迁移实际业务
 

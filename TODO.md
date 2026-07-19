@@ -2,19 +2,25 @@
 
 本清单只服务当前独立工程。`P0` 是达到“脱离 Chromium checkout、可在本工程稳定复用”的必做项；可选能力只有出现真实业务需求才进入实现。
 
-## P0：开发者无感知
+## P0：开发者无感知与无 Python 构建
 
-- [ ] 实现 Gradle/CMake 共用的自动发现与 codegen façade。
+- [ ] 新建与 AGP 解耦的纯 JVM `jni-zero-codegen` 模块。
+- [ ] 使用 JDK Java Compiler Tree API 实现 parser 和稳定 JNI IR。
 - [ ] 默认发现模块 `src/main/java` 中真实使用 JNI Zero 注解的文件。
 - [ ] 忽略普通 Java 文件、注释和字符串中的伪注解。
 - [ ] 从 Java 文件名推导 header basename，并明确报告重复 basename。
-- [ ] 将 per-file generator flags 集中到 façade，删除 Gradle/CMake 参数复制。
-- [ ] 将 native target 降为模块级一次性配置，不逐 JNI 类映射。
+- [ ] 用 JVM emitter 生成 Java proxy，并通过现有 Java golden。
+- [ ] 用 JVM emitter 生成 shared/unshared headers 和 `JniInit` header。
+- [ ] 保持正确/缺失/错误签名 C++ compile fixtures 的现有行为。
+- [ ] `GenerateJniZeroTask` 进程内调用 JVM engine，删除 `ExecOperations`。
+- [ ] AGP task 同时输出 Java、headers 和 report，并接入 variant pre-build。
+- [ ] CMake改为只消费 generated headers，不调用任何 generator。
 - [ ] 生成有序的机器 binding report，仅用于诊断和测试。
 - [ ] 删除 `jni-zero-bindings.txt`、`JniZeroBindings` 和对应手写 DSL。
+- [ ] 删除 Gradle/CMake 的 Python调用和不再需要的 vendored Python文件。
 - [ ] 新增/删除 JNI 类时正确清理输出并使增量任务失效。
 - [ ] 添加自动发现的正向、忽略、伪注解和重复类名测试。
-- [ ] 在零逐类配置下复验 golden、C++ compile、四 ABI、R8、设备运行和 configuration cache。
+- [ ] 在无 Python、零逐类配置下复验 golden、直接 CMake task、四 ABI、R8、设备运行和 configuration cache。
 
 ## 已完成
 

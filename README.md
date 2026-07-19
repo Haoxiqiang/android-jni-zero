@@ -4,7 +4,7 @@
 
 项目追求的是让 Java/C++ 边界表意明确、生成规则稳定、使用范围可审阅，不以兼容 Chromium 的全部构建模式或对外提供通用插件为目标。
 
-开发者体验的最终目标是：新增 JNI 类只写 Java 注解和 C++ 实现，不维护 Gradle、CMake 或逐类 binding 映射。当前 `jni-zero-bindings.txt` 是消除两边重复声明的过渡实现，下一阶段将由注解驱动的自动发现替代，见 [开发者无感知改进计划](docs/DEVELOPER_EXPERIENCE_PLAN.md)。
+开发者体验的最终目标是：新增 JNI 类只写 Java 注解和 C++ 实现，不维护 Gradle、CMake 或逐类 binding 映射，也不要求 Python 环境。当前 `jni-zero-bindings.txt` 和 Python generator 是过渡实现，下一阶段由 AGP task 直接调用纯 JVM parser/emitters 生成 Java 与 C++ headers，见 [开发者无感知改进计划](docs/DEVELOPER_EXPERIENCE_PLAN.md) 和 [JVM Codegen 迁移计划](docs/JVM_CODEGEN_PLAN.md)。
 
 当前版本已经覆盖：
 
