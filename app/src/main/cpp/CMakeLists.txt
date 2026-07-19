@@ -18,6 +18,10 @@ get_filename_component(JNI_ZERO_INCLUDE_ROOT "${JNI_ZERO_ROOT}/../.." ABSOLUTE)
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
 find_library(ANDROID_LOG_LIB log)
 
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND ANDROID_ABI STREQUAL "arm64-v8a")
+    include("${CMAKE_CURRENT_LIST_DIR}/../../test/cpp/verify_jni_zero_compile_tests.cmake")
+endif()
+
 file(
     GLOB_RECURSE JNI_ZERO_GENERATOR_SOURCES
     CONFIGURE_DEPENDS

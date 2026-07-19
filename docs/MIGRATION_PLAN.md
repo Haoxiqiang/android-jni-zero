@@ -117,7 +117,7 @@ namespace 不在清单重复填写，由 Java package / `@JNINamespace` 直接�
 只维护覆盖已支持边界的测试：
 
 - generator golden test：已覆盖 `@NativeMethods`、`@CalledByNative`、namespace、`String` 和 primitive；完整文件集合与内容接入 Gradle `check`。
-- C++ compile test：缺失实现或签名错误必须失败。
+- C++ compile test：已在 arm64-v8a Android toolchain 下验证正确签名成功、缺失实现失败、错误返回类型失败，并核对诊断来自目标 JNI 方法。
 - Android 端到端测试：双向调用、加载时序、Release + R8。
 - 构建测试：增量、configuration cache、arm64-v8a、16 KB page size。
 - 上游同步测试：revision 变化时生成结果差异必须可审阅。

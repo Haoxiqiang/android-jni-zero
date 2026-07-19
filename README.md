@@ -13,6 +13,7 @@
 - 16 KB page size：为 NDK r27 启用 flexible page sizes。
 - R8：引用 Chromium 的 `proguard.flags`，保留 native 可访问成员。
 - Golden test：固定生成的 Java proxy 与 C++ headers，并接入 `check`。
+- C++ compile test：正确 JNI 签名必须成功，缺失实现和错误签名必须失败。
 - Gradle Wrapper：Gradle 8.13；示例使用 AGP 8.13.2。
 
 工程已内置实际使用的 JNI Zero 最小子集，不依赖 Chromium checkout。上游来源固定为 Chromium revision `c41b3e47e69c929c79773167979e00d206675cb0`；构建不会联网或自动更新。
@@ -124,6 +125,14 @@ git diff -- testdata/jni_zero/golden
 ```
 
 不要为了让构建通过而直接接受 golden 更新；生成的 JNI symbol、签名和 callback accessor 都属于需要审阅的边界变化。
+
+Debug 的 arm64-v8a CMake 配置还会使用真实 Android toolchain 运行三个 C++ compile fixtures：
+
+- 正确的 `JNI_<Class>_<Method>` 实现必须编译成功，证明测试环境有效。
+- 完全缺失实现必须触发生成 header 的 static assertion。
+- 返回类型错误的实现必须编译失败。
+
+`./gradlew :app:assembleDebug` 会自动执行这些检查。fixtures 或校验脚本变化已加入 `CMAKE_CONFIGURE_DEPENDS`，不会因为已有 CMake 配置而漏测。预期失败的诊断保存在 ABI 构建目录的 `jni_zero_compile_tests/*.log`，用于确认失败来自被测 JNI 方法而非工具链配置。
 
 Gradle 任务生成的 header 用于检查生成结果。真正参与 native 编译的 header 由 CMake 根据同一 binding 清单生成到 ABI 专属 `.cxx` 目录。
 
