@@ -4,11 +4,12 @@
 
 JNI Zero 不是单纯的 annotation processor，也不是只生成一层 JNI 函数。它由“逐源文件生成、可选的全程序注册/压缩、Java/C++ 运行时、构建系统元数据”四部分组成。AGP 迁移的难点主要是构建图，而不是 JNI 函数本身。
 
-当前原型先移植逐源文件链路，并采用 per-file natives。这样每个生成的 `<Class>Jni.java` 自己声明 native 方法，不需要等待整个 APK 的 Java/native 依赖闭包。
+本工程只移植逐源文件链路，并采用 per-file natives。每个生成的 `<Class>Jni.java` 自己声明 native 方法，不需要等待整个 APK 的 Java/native 依赖闭包。
 
 ## 本地源码角色
 
-分析基于 `/Users/haoxiqiang/workspace/cloak-launcher/src/third_party/jni_zero`：
+分析基于 `third_party/jni_zero/REVISION` 记录的 Chromium revision；本仓库仅同步运行时
+allowlist。以下生成器与 GN 文件是对上游实现的架构说明，并不 vendor 到本工程：
 
 | 文件或目录 | 职责 |
 | --- | --- |
@@ -70,28 +71,35 @@ per-file 模式绕过全局阶段，优点是构建集成简单；代价是每�
 
 | Chromium GN | 当前 AGP / CMake 映射 |
 | --- | --- |
-| `generate_jni()` action | `GenerateJniZeroTask` + `add_jni_zero_codegen()` |
+| `generate_jni()` action | 每个 module/group 一个 cacheable `GenerateJniZeroTask` |
 | `srcjar_deps` | `variant.sources.java.addGeneratedSourceDirectory()` |
-| native target 对生成 action 的依赖 | CMake `add_dependencies()` |
-| `jni_zero_java` | Chromium `java/src` 作为 app Java source |
-| `component("jni_zero")` | CMake `jni_zero_runtime` static library |
+| native target 对生成 action 的依赖 | variant pre-build lifecycle + 生成的 CMake target manifest |
+| `jni_zero_java` | 仓库内 `:jni-zero-api` module |
+| `component("jni_zero")` | 每个 Android module 的 CMake runtime static library |
 | `shared_library_with_jni()` | AGP externalNativeBuild + CMake shared library |
 | `generate_jni_registration()` | 不移植；本工程固定使用 per-file natives |
-| GN metadata 传播 Java/native 闭包 | 不移植；使用本工程最小 binding 清单 |
+| GN metadata 传播 Java/native 闭包 | 不移植；module group 显式映射 source root 与 native target |
 
-GN 可以把 action output 同时接到 Java 和 native target，并通过 metadata 递归收集依赖。AGP 的 Java generated-source API 很稳定，但 native 参数集合必须在配置期确定，不能直接消费 task-backed Provider。因此当前实现不猜测 `configureCMake*` / `buildCMake*` 内部任务，而是让 CMake 拥有 native header 的生成依赖。
+GN 可以把 action output 同时接到 Java 和 native target，并通过 metadata 递归收集依赖。
+当前实现通过 AGP 公共 Sources API 注册生成的 Java，通过公共 CMake arguments 注入 target
+manifest。AGP 8.13.2 尚无 task-backed native include API，因此唯一的
+`pre<Variant>Build` task-name adapter 被隔离在插件中，确保直接 CMake task 不会抢跑生成。
+CMake 本身不启动 codegen，只在所有 mapped target 声明后包含 manifest。
 
 ## 对迁移的约束
 
-- Python 解析器没有 classpath，类型消歧依赖 import、包名和源码写法；必须保留 golden tests。
+- JVM parser 使用 JDK 17 AST 但只执行 parse、不做完整 classpath 类型分析；类型只接受明确
+  白名单，因此必须保留 golden 和负向诊断测试。
 - 当前生成的 definition macro 使用 C++20 `requires`。
 - 同一批输入的 header name 由 Java 文件 basename 派生，AGP 插件需要检测重名。
 - `System.loadLibrary()` 和 `jni_zero::InitVM()` 都必须在第一次调用前完成。
 - `@CalledByNative` 与 native 方法的 R8 rules 必须随本工程 Java 源一起维护。
 - 本工程固定使用 per-file natives，不建立全局 Java/native registration 闭包。
-- Chromium 官方 README 提到 annotation processor 验证 Python 类型解析；当前本地 `third_party/jni_zero` 树没有独立 processor 实现，因此移植时不能假设 AGP 自动获得这层校验，应以生成器测试和后续校验任务补足。
+- Chromium 官方 README 提到 annotation processor 验证 Python 类型解析；本仓库没有移植该
+  processor，而是在 JVM parser 中直接校验支持语法，并以负向诊断、golden、javac 和 NDK
+  compile tests 覆盖这层契约。
 
-## 原型的运行时闭包
+## 当前运行时闭包
 
 示例只需要基础引用、字符串和 JVM 初始化，因此 CMake 编译：
 

@@ -1,8 +1,8 @@
-# JNI Zero 的 AGP / Android 移植示例
+# Android JNI Zero
 
-这是一个独立、可直接构建的 JNI Zero + Android Gradle Plugin 示例。它复用 Chromium JNI Zero 表意明确的 Java/C++ 边界，但只维护本工程实际需要的能力，不追求兼容 Chromium 的完整生成器。
+这是一个独立、可直接构建的 Android JNI Zero 工程。它复用 Chromium JNI Zero 表意明确的 Java/C++ 边界，并用 AGP 内置的纯 JVM codegen 替代 Python 生成链路；项目只维护已验证的能力，不追求兼容 Chromium 的完整生成器。
 
-开发者新增 JNI 类时只写 Java 注解和 C++ 实现：不维护 binding 清单、不修改 CMake、不安装 Python。`dev.chromium.jni-zero` 插件在 Gradle 进程内使用 JDK 17 AST 自动发现并生成 Java proxy、C++ header 和诊断报告；CMake只消费生成结果。
+开发者新增 JNI 类时只写 Java 注解和 C++ 实现：不维护 binding 清单、不修改 CMake、不安装 Python。`dev.chromium.jni-zero` 插件在 Gradle 进程内使用 JDK 17 AST 自动发现并生成 Java proxy、C++ header 和诊断报告；CMake 只消费生成结果。
 
 ## 快速开始
 
@@ -16,7 +16,7 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。安装后界面会验�
 
 ## 开发者使用方式
 
-Android application 或 library 模块应用插件，并声明模块内的 CMake target：
+仓库内的 Android application 或 library 模块应用插件，并声明模块内的 CMake target：
 
 ```kotlin
 plugins {
@@ -31,6 +31,9 @@ jniZero {
     }
 }
 ```
+
+插件由本仓库的 included build `build-logic` 提供，目前定位是仓库内部复用，不作为通用
+Maven plugin 发布。
 
 在模块的 `src/main/java` 中声明边界：
 
@@ -91,7 +94,7 @@ jniZero {
 ```
 
 插件会把 group source roots 同时注册为 Android Java sources，并为每个 group 创建独立
-cacheable task。CMake在所有 `add_library()` 之后包含一次生成的 manifest，即可把 header
+cacheable task。CMake 在所有 `add_library()` 之后包含一次生成的 manifest，即可把 header
 目录挂到对应 target；新增普通 JNI 类仍不修改 Gradle/CMake。完整边界见
 [多 Android library 与 native target 分组](docs/MULTI_MODULE_GROUPS.md)。
 
@@ -101,7 +104,7 @@ cacheable task。CMake在所有 `add_library()` 之后包含一次生成的 mani
 source roots，使用 `JavacTask` 解析真实 AST，在进程内调用与 AGP 解耦的
 `jni-zero-codegen` 模块。普通类、注释和字符串中的伪注解不会成为 binding。
 
-所有 variant 通过 AGP 公共 Sources API复用同一份 main Java 产物。AGP 8.13.2 没有公开的 task-backed native include API，因此插件把唯一的 `pre<Variant>Build` 任务名适配隔离在一处，并对 AGP 版本做精确检查。CMake不解析 Java、不启动生成器，也不依赖 Python。
+所有 variant 通过 AGP 公共 Sources API 复用同一份 main Java 产物。AGP 8.13.2 没有公开的 task-backed native include API，因此插件把唯一的 `pre<Variant>Build` 任务名适配隔离在一处，并对 AGP 版本做精确检查。CMake 不解析 Java、不启动生成器，也不依赖 Python。
 
 ## 支持边界
 
@@ -164,7 +167,10 @@ Chromium checkout 或当前工作区的历史产物。
 
 升级 AGP 时必须重新验证插件编译、直接 CMake task、configuration cache、四 ABI、golden、R8 和设备运行。上游 runtime 来源固定在 `third_party/jni_zero/REVISION`；同步规则见 `third_party/jni_zero/README.md`。
 
-更多设计背景见 [JNI 测试覆盖矩阵](docs/JNI_TEST_COVERAGE.md)、[当前 JNI 边界与所有权](docs/JNI_BOUNDARIES.md)、[JVM Codegen 迁移记录](docs/JVM_CODEGEN_PLAN.md)、[开发者体验设计](docs/DEVELOPER_EXPERIENCE_PLAN.md) 和 [Chromium 实现分析](docs/CHROMIUM_ANALYSIS.md)。
+更多当前文档见 [多模块与 native target 分组](docs/MULTI_MODULE_GROUPS.md)、
+[JNI 测试覆盖矩阵](docs/JNI_TEST_COVERAGE.md)、[JNI 边界与所有权](docs/JNI_BOUNDARIES.md)、
+[Codegen 模板维护指南](docs/CODEGEN_TEMPLATES.md)、[Chromium 实现分析](docs/CHROMIUM_ANALYSIS.md)
+以及 [Roadmap](TODO.md)。
 
 ## 许可证
 

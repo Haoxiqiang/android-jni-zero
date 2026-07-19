@@ -33,7 +33,7 @@ jniZero {
 }
 ```
 
-Group source roots会自动加入 Android main Java source set。首期所有 groups 对全部 variants
+Group source roots 会自动加入 Android main Java source set。当前所有 groups 对全部 variants
 生效；flavor/build-type 专属 JNI 仍然不支持。
 
 配置约束：

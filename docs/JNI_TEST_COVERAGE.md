@@ -40,7 +40,7 @@
 
 fixture 源码是 `testdata/jni_zero/compile_test/JniStandardTypes.java` 和
 `standard_types.cc`。Gradle 的 `generateJniZeroCompileFixtures` 直接调用生产 JVM engine，
-输出到 `app/build/generated/jniZero/compileFixtures/`；CMake不读取已提交的生成 header。
+输出到 `app/build/generated/jniZero/compileFixtures/`；CMake 不读取已提交的生成 header。
 
 ## 结构与失败覆盖
 
@@ -66,7 +66,8 @@ dependency-free JVM tests 还覆盖：
 - 每个 module 独立生成 Java、headers、runtime header、report 和 golden。
 - 生成 CMake manifest 对 target 存在性进行检查，并只挂接所属 group headers。
 - Library AAR consumer ProGuard rules 保留 `@CalledByNative` callback。
-- Debug/Release 四 ABI APK同时打包并运行 alpha、beta-core、beta-media 三个 `.so`。
+- Debug/Release 四 ABI APK 都打包 alpha、beta-core、beta-media 三个 `.so`；arm64 设备测试
+  实际加载并调用这三个 library。
 - ART 和 minified R8 Release 均返回四个跨 library 预期结果。
 
 所有不支持声明的诊断都要求包含源码路径、行和列。未来要支持 primitive array 或
