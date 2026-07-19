@@ -16,12 +16,19 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。安装后界面会验�
 
 ## 开发者使用方式
 
-Android 模块只需应用插件：
+Android application 或 library 模块应用插件，并声明模块内的 CMake target：
 
 ```kotlin
 plugins {
     id("com.android.application")
     id("dev.chromium.jni-zero")
+}
+
+jniZero {
+    runtimeTarget.set("jni_zero_runtime")
+    groups.named("main") {
+        nativeTarget.set("jni_zero_demo")
+    }
 }
 ```
 
@@ -54,19 +61,45 @@ static int32_t JNI_JniZeroDemo_Add(int32_t left, int32_t right) {
 DEFINE_JNI(JniZeroDemo)
 ```
 
-新增或删除类后直接构建即可。输出目录固定为：
+`main` group 默认扫描 `src/main/java`。新增或删除类后直接构建即可。输出按
+Gradle module 和 group 隔离：
 
 ```text
-app/build/generated/jniZero/main/java/
-app/build/generated/jniZero/main/headers/
-app/build/reports/jniZero/bindings.json
+<module>/build/generated/jniZero/groups/main/java/
+<module>/build/generated/jniZero/groups/main/headers/
+<module>/build/generated/jniZero/runtime/headers/
+<module>/build/generated/jniZero/cmake/jni-zero-targets.cmake
+<module>/build/reports/jniZero/groups/main.json
+<module>/build/reports/jniZero/module.json
 ```
 
-`bindings.json` 是自动生成的只读诊断报告，不是开发者输入，也不参与映射配置。
+这些 JSON 是自动生成的只读诊断报告，不是开发者输入，也不参与逐类映射。
+
+一个 module 有多个 Java source root 或 native target 时，增加模块级 group：
+
+```kotlin
+jniZero {
+    runtimeTarget.set("feature_runtime")
+    groups.named("main") {
+        nativeTarget.set("feature_core")
+    }
+    groups.register("media") {
+        sourceRoots.from(layout.projectDirectory.dir("src/mediaJni/java"))
+        nativeTarget.set("feature_media")
+    }
+}
+```
+
+插件会把 group source roots 同时注册为 Android Java sources，并为每个 group 创建独立
+cacheable task。CMake在所有 `add_library()` 之后包含一次生成的 manifest，即可把 header
+目录挂到对应 target；新增普通 JNI 类仍不修改 Gradle/CMake。完整边界见
+[多 Android library 与 native target 分组](docs/MULTI_MODULE_GROUPS.md)。
 
 ## AGP 与 CMake 的职责
 
-插件注册一个 cacheable `generateJniZero` task：扫描 `src/main/java/**/*.java`，使用 `JavacTask` 解析真实 AST，在进程内调用与 AGP 解耦的 `jni-zero-codegen` 模块。普通类、注释和字符串中的伪注解不会成为 binding。
+插件为每个 group 注册 cacheable task；`generateJniZero` 是模块级 lifecycle。任务扫描配置的
+source roots，使用 `JavacTask` 解析真实 AST，在进程内调用与 AGP 解耦的
+`jni-zero-codegen` 模块。普通类、注释和字符串中的伪注解不会成为 binding。
 
 所有 variant 通过 AGP 公共 Sources API复用同一份 main Java 产物。AGP 8.13.2 没有公开的 task-backed native include API，因此插件把唯一的 `pre<Variant>Build` 任务名适配隔离在一处，并对 AGP 版本做精确检查。CMake不解析 Java、不启动生成器，也不依赖 Python。
 
@@ -82,7 +115,9 @@ app/build/reports/jniZero/bindings.json
 - 可选 `JNIEnv*` 的 `DEFINE_JNI` 签名检查；
 - 固定 `System.loadLibrary()` / `JNI_OnLoad` / `InitVM()` 流程。
 
-不支持的类型或声明会在生成阶段明确失败，不回退 Python。instance callback、任意业务 object converter、flavor source set、多模块 native target 等只有出现真实需求后才扩展并补测试。
+不支持的类型或声明会在生成阶段明确失败，不回退 Python。当前已经验证多个 Android
+library、模块内多个 source group/native target；instance callback、任意业务 object
+converter、flavor source set 等仍只在出现真实需求后扩展。
 
 为保证一个 Java 方法稳定对应一个 C++ symbol，每个类只允许一个 nested
 `@NativeMethods` interface，native/callback 方法不允许重载，native 声明不能带方法体，
@@ -130,3 +165,11 @@ Chromium checkout 或当前工作区的历史产物。
 升级 AGP 时必须重新验证插件编译、直接 CMake task、configuration cache、四 ABI、golden、R8 和设备运行。上游 runtime 来源固定在 `third_party/jni_zero/REVISION`；同步规则见 `third_party/jni_zero/README.md`。
 
 更多设计背景见 [JNI 测试覆盖矩阵](docs/JNI_TEST_COVERAGE.md)、[当前 JNI 边界与所有权](docs/JNI_BOUNDARIES.md)、[JVM Codegen 迁移记录](docs/JVM_CODEGEN_PLAN.md)、[开发者体验设计](docs/DEVELOPER_EXPERIENCE_PLAN.md) 和 [Chromium 实现分析](docs/CHROMIUM_ANALYSIS.md)。
+
+## 许可证
+
+本仓库自行实现的代码使用 [Apache License 2.0](LICENSE)。
+
+`third_party/jni_zero` 中同步自 Chromium 的文件保留其上游版权声明，并继续遵循
+[Chromium JNI Zero 的 BSD 许可证](third_party/jni_zero/LICENSE)；根目录许可证不会覆盖
+这些第三方文件。

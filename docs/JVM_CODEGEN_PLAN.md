@@ -129,10 +129,11 @@ Java/C++ emitters 只能读取 IR，不重新解析源码。这样同一语义�
 
 验收：现有正确实现编译成功；缺失实现和错误签名 fixtures 继续按预期失败。
 
-### JVM-4：AGP 单任务生成
+### JVM-4：AGP 模块级分组生成
 
 - `GenerateJniZeroTask` 直接调用 JVM codegen API，删除 `ExecOperations` 和 Python executable。
-- 一个共享 main-source generation task 输出 Java、headers 和 report；Debug/Release 使用同一语义和产物。
+- 每个 module/source group 使用独立 cacheable generation task 输出 Java、headers 和 report；Debug/Release 使用同一语义和产物。
+- `generateJniZero` 作为模块级 lifecycle 聚合 group、runtime 和 CMake metadata tasks。
 - 所有 Android variants 通过公共 Sources API消费生成 Java。
 - 生成任务接入 variant pre-build，使直接执行 CMake build task 时 header 也先生成。
 - CMake只包含稳定 generated header 目录，删除所有 codegen custom command。
@@ -153,18 +154,21 @@ Java/C++ emitters 只能读取 IR，不重新解析源码。这样同一语义�
 
 ## CMake消费模型
 
-AGP task 生成稳定目录：
+AGP task 在每个 module 内生成稳定目录：
 
 ```text
-app/build/generated/jniZero/main/java/
-app/build/generated/jniZero/main/headers/
-app/build/reports/jniZero/bindings.json
+build/generated/jniZero/groups/<group>/java/
+build/generated/jniZero/groups/<group>/headers/
+build/generated/jniZero/runtime/headers/
+build/generated/jniZero/cmake/jni-zero-targets.cmake
+build/reports/jniZero/groups/<group>.json
+build/reports/jniZero/module.json
 ```
 
 CMake只做三件事：
 
 1. 检查 generated header directory 存在。
-2. 将该目录加入目标 include directories。
+2. 在所有 mapped targets 声明后包含生成的 manifest，由 manifest 将各 group/runtime header 目录加入所属 target。
 3. 编译业务 C++ 与 JNI Zero runtime。
 
 CMake不解析 Java、不发现注解、不推导 header，也不启动任何 generator。

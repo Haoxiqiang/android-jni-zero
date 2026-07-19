@@ -3,9 +3,11 @@ package dev.chromium.jnizero;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.InputDirectory;
+import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -27,9 +29,9 @@ public abstract class VerifyJniZeroGoldenTask extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getActualJavaDirectory();
 
-    @InputDirectory
+    @InputFiles
     @PathSensitive(PathSensitivity.RELATIVE)
-    public abstract DirectoryProperty getActualHeaderDirectory();
+    public abstract ConfigurableFileCollection getActualHeaderDirectories();
 
     @InputDirectory
     @PathSensitive(PathSensitivity.RELATIVE)
@@ -45,8 +47,15 @@ public abstract class VerifyJniZeroGoldenTask extends DefaultTask {
         Map<String, Path> actual = new TreeMap<>();
         collectFiles(getActualJavaDirectory().get().getAsFile().toPath())
                 .forEach((path, file) -> actual.put("java/" + path, file));
-        collectFiles(getActualHeaderDirectory().get().getAsFile().toPath())
-                .forEach((path, file) -> actual.put("headers/" + path, file));
+        for (java.io.File directory : getActualHeaderDirectories().getFiles()) {
+            collectFiles(directory.toPath())
+                    .forEach((path, file) -> {
+                        Path previous = actual.put("headers/" + path, file);
+                        if (previous != null) {
+                            throw new IllegalStateException("Duplicate generated JNI Zero header: " + path);
+                        }
+                    });
+        }
 
         TreeSet<String> missing = new TreeSet<>(expected.keySet());
         missing.removeAll(actual.keySet());

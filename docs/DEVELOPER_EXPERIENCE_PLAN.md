@@ -51,14 +51,15 @@
 - private `@CalledByNative`：工程统一启用。
 - 生成模式：per-file natives、C++20。
 
-未来出现多个 source root 或多个 native target 时，增加模块级分组配置；不恢复全局逐文件清单。
+多个 source root/native target 已通过模块级 `groups` 配置实现；每个 Android module
+独立生成，不恢复全局逐文件清单。详细配置见 `MULTI_MODULE_GROUPS.md`。
 
 ### 可观察而非魔法
 
 “无感知”只表示正常开发不需要配置，不表示构建行为不可见。每次生成都应产生类似下面的 report：
 
 ```text
-build/reports/jniZero/bindings.json
+build/reports/jniZero/module.json
 ```
 
 report 至少包含：
@@ -151,7 +152,7 @@ report 至少包含：
 
 - 不把 source discovery 做成通用 Android classpath scanner。
 - 不扫描 jar/AAR 或依赖模块。
-- 不自动猜测一个 Java 类属于哪个多个 native target。
+- 不自动猜测一个 Java 类属于哪个 native target；source root 必须只属于一个模块级 group。
 - 不为了零配置引入 AGP internal API。
 - 不从 JVM generator 回退调用 Python。
 - 不隐藏生成产物、上游 revision 或失败原因。

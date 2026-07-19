@@ -23,8 +23,8 @@ while [ "$attempt" -le 10 ]; do
   "$adb_executable" shell uiautomator dump "$window_dump" >/dev/null 2>&1 || true
   window_xml=$("$adb_executable" exec-out cat "$window_dump" 2>/dev/null || true)
   case "$window_xml" in
-    *"Java callback received: AGP"*"Native add(20, 22) = 42"*)
-      echo "Release + R8 JNI verification passed."
+    *"Java callback received: AGP"*"Native add(20, 22) = 42"*"Alpha multiply = 42"*"alpha:library"*"Beta subtract = 42"*"Beta media scale = 42"*)
+      echo "Release + R8 multi-library JNI verification passed."
       exit 0
       ;;
   esac

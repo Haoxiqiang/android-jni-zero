@@ -74,7 +74,7 @@
 ## 按需候选，不预先实现
 
 - [ ] 有真实复杂类型调用时：为指定类型增加 `@JniType` converter 和测试。
-- [ ] 出现多个 Android library 时：增加模块级 source root 与 native target 分组。
+- [x] 出现多个 Android library 时：增加模块级 source root 与 native target 分组，并验证独立生成、CMake target manifest、R8 consumer rules 与设备调用。
 - [ ] 出现 flavor 专属 JNI 时：增加 variant/source-set 选择。
 - [ ] 业务测试需要 native mock 时：验证并保留 `setInstanceForTesting()`。
 - [ ] 需要调用 system Java class 时：只生成所需 class 的 header。

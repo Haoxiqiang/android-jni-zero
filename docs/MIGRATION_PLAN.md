@@ -33,7 +33,7 @@
 以下能力只有出现真实调用场景并补齐测试后才接入：
 
 - `@JniType` 和自定义转换；采用类型白名单，不追求 Chromium 全部 conversion。
-- 多 Android library 模块共享 binding 清单。
+- 多 Android library 模块和模块级 source/native groups（已实现，不使用 binding 清单）。
 - build type / flavor 专属 JNI 源。
 - `setInstanceForTesting()` 等 native mock 测试能力。
 - system Java class 的生成 header。

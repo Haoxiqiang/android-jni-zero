@@ -5,6 +5,9 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import dev.chromium.jnizero.alpha.AlphaBridge;
+import dev.chromium.jnizero.beta.BetaCoreBridge;
+import dev.chromium.jnizero.beta.BetaMediaBridge;
 import java.lang.reflect.InvocationTargetException;
 
 /** Runs Java -> C++ and C++ -> Java calls when the activity starts. */
@@ -19,7 +22,11 @@ public final class MainActivity extends Activity {
                 getString(
                         R.string.result_format,
                         JniZeroDemo.greeting("AGP"),
-                        JniZeroDemo.add(20, 22));
+                        JniZeroDemo.add(20, 22),
+                        AlphaBridge.multiply(6, 7),
+                        AlphaBridge.label("library"),
+                        BetaCoreBridge.subtract(50, 8),
+                        BetaMediaBridge.scale(7, 6));
         String debugMatrixResult = runDebugTypeMatrix();
         if (!debugMatrixResult.isEmpty()) text += "\n" + debugMatrixResult;
         result.setText(text);

@@ -48,6 +48,12 @@ public final class JniZeroCodegenSelfTest {
         require(Files.readString(cleanupReport).contains("\"bindings\": [\n\n  ]"),
                 "empty discovery did not replace the binding report");
 
+        Path noSourcesReport = root.resolve("no-sources-report.json");
+        JniZeroCodegen.generate(new JniZeroCodegen.Request(
+                List.of(), root.resolve("no-sources-java"), root.resolve("no-sources-headers"), noSourcesReport));
+        require(Files.readString(noSourcesReport).contains("\"bindings\": [\n\n  ]"),
+                "empty source collection did not produce an empty binding report");
+
         Path duplicate = root.resolve("other/Demo.java");
         Files.createDirectories(duplicate.getParent());
         Files.writeString(duplicate, "package other; @org.jni_zero.JNINamespace(\"x\") final class Demo { @org.jni_zero.NativeMethods interface Natives { int x(); } }");

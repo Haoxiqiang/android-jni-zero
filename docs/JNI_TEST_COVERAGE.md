@@ -59,6 +59,16 @@ dependency-free JVM tests 还覆盖：
 - 缺失 C++ 实现、错误 C++ 返回类型必须编译失败，正确签名必须成功。
 - 删除/新增源码时输出目录完整清理，binding report 数量稳定。
 
+多模块集成矩阵还覆盖：
+
+- `jni-alpha` Android library 的单 main group/native target。
+- `jni-beta` Android library 的 main/media 两个 source roots 和两个 native targets。
+- 每个 module 独立生成 Java、headers、runtime header、report 和 golden。
+- 生成 CMake manifest 对 target 存在性进行检查，并只挂接所属 group headers。
+- Library AAR consumer ProGuard rules 保留 `@CalledByNative` callback。
+- Debug/Release 四 ABI APK同时打包并运行 alpha、beta-core、beta-media 三个 `.so`。
+- ART 和 minified R8 Release 均返回四个跨 library 预期结果。
+
 所有不支持声明的诊断都要求包含源码路径、行和列。未来要支持 primitive array 或
 复杂 object 时，应先把对应负向用例改成双向正向矩阵，再实现 generator。
 

@@ -23,8 +23,8 @@ while [ "$attempt" -le 10 ]; do
   "$adb_executable" shell uiautomator dump "$window_dump" >/dev/null 2>&1 || true
   window_xml=$("$adb_executable" exec-out cat "$window_dump" 2>/dev/null || true)
   case "$window_xml" in
-    *"JNI standard type matrix: 12/12"*)
-      echo "Debug JNI standard type runtime matrix passed."
+    *"Alpha multiply = 42"*"alpha:library"*"Beta subtract = 42"*"Beta media scale = 42"*"JNI standard type matrix: 12/12"*)
+      echo "Debug JNI standard type and multi-library runtime matrix passed."
       exit 0
       ;;
   esac

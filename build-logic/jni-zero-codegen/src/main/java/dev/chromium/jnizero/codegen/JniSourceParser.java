@@ -25,6 +25,7 @@ final class JniSourceParser {
     private JniSourceParser() {}
 
     static List<Binding> parse(List<Path> sources) throws IOException {
+        if (sources.isEmpty()) return List.of();
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             throw new IllegalStateException("JDK compiler is required for JNI Zero codegen");

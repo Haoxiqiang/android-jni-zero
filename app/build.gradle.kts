@@ -3,9 +3,13 @@ plugins {
     id("dev.chromium.jni-zero")
 }
 
+dependencies {
+    implementation(project(":jni-zero-api"))
+    implementation(project(":libraries:jni-alpha"))
+    implementation(project(":libraries:jni-beta"))
+}
+
 val jniZeroDir = rootProject.layout.projectDirectory.dir("third_party/jni_zero").asFile
-val jniZeroGeneratedHeaders =
-    layout.buildDirectory.dir("generated/jniZero/main/headers").get().asFile
 val jniZeroCompileTestHeaders =
     layout.buildDirectory.dir("generated/jniZero/compileFixtures/headers").get().asFile
 val jniZeroRevision =
@@ -45,7 +49,6 @@ android {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
-                    "-DJNI_ZERO_GENERATED_HEADERS=${jniZeroGeneratedHeaders.path}",
                     "-DJNI_ZERO_TEST_HEADERS=${jniZeroCompileTestHeaders.path}",
                 )
                 cppFlags("-std=c++20")
@@ -78,16 +81,16 @@ android {
         }
     }
 
-    sourceSets.named("main") {
-        java.srcDir(jniZeroDir.resolve("java/src"))
-        java.exclude("org/jni_zero/JniResetterRule.java")
-    }
     sourceSets.named("debug") {
         java.srcDir(rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"))
     }
 }
 
 jniZero {
+    runtimeTarget.set("jni_zero_runtime")
+    groups.named("main") {
+        nativeTarget.set("jni_zero_demo")
+    }
     compileTestSourceDirectory.set(
         rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"),
     )
