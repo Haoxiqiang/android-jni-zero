@@ -6,6 +6,8 @@ plugins {
 val jniZeroDir = rootProject.layout.projectDirectory.dir("third_party/jni_zero").asFile
 val jniZeroGeneratedHeaders =
     layout.buildDirectory.dir("generated/jniZero/main/headers").get().asFile
+val jniZeroCompileTestHeaders =
+    layout.buildDirectory.dir("generated/jniZero/compileFixtures/headers").get().asFile
 val jniZeroRevision =
     providers
         .fileContents(rootProject.layout.projectDirectory.file("third_party/jni_zero/REVISION"))
@@ -44,6 +46,7 @@ android {
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
                     "-DJNI_ZERO_GENERATED_HEADERS=${jniZeroGeneratedHeaders.path}",
+                    "-DJNI_ZERO_TEST_HEADERS=${jniZeroCompileTestHeaders.path}",
                 )
                 cppFlags("-std=c++20")
             }
@@ -79,4 +82,13 @@ android {
         java.srcDir(jniZeroDir.resolve("java/src"))
         java.exclude("org/jni_zero/JniResetterRule.java")
     }
+    sourceSets.named("debug") {
+        java.srcDir(rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"))
+    }
+}
+
+jniZero {
+    compileTestSourceDirectory.set(
+        rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"),
+    )
 }

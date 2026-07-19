@@ -59,3 +59,6 @@ jobs:
 
       - name: Verify 16 KB alignment
         run: ./scripts/verify_16k_alignment.sh
+
+      - name: Verify JNI test-fixture isolation
+        run: ./scripts/verify_jni_fixture_packaging.sh

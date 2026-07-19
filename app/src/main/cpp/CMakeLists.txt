@@ -18,6 +18,9 @@ endif()
 
 get_filename_component(JNI_ZERO_INCLUDE_ROOT "${JNI_ZERO_ROOT}/../.." ABSOLUTE)
 find_library(ANDROID_LOG_LIB log)
+if(DEFINED JNI_ZERO_TEST_HEADERS)
+    message(DEBUG "JNI Zero compile-test headers: ${JNI_ZERO_TEST_HEADERS}")
+endif()
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND ANDROID_ABI STREQUAL "arm64-v8a")
     include("${CMAKE_CURRENT_LIST_DIR}/../../test/cpp/verify_jni_zero_compile_tests.cmake")
@@ -41,5 +44,12 @@ target_include_directories(
 target_link_libraries(jni_zero_runtime PUBLIC "${ANDROID_LOG_LIB}")
 
 add_library(jni_zero_demo SHARED native_bridge.cc)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_sources(
+        jni_zero_demo
+        PRIVATE "${JNI_ZERO_INCLUDE_ROOT}/testdata/jni_zero/compile_test/standard_types.cc"
+    )
+    target_include_directories(jni_zero_demo PRIVATE "${JNI_ZERO_TEST_HEADERS}")
+endif()
 target_compile_features(jni_zero_demo PRIVATE cxx_std_20)
 target_link_libraries(jni_zero_demo PRIVATE jni_zero_runtime)

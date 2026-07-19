@@ -8,13 +8,16 @@ import org.gradle.api.model.ObjectFactory;
 public class JniZeroExtension {
     private final DirectoryProperty jniZeroDirectory;
     private final DirectoryProperty goldenDirectory;
+    private final DirectoryProperty compileTestSourceDirectory;
 
     @Inject
     public JniZeroExtension(ObjectFactory objects) {
         jniZeroDirectory = objects.directoryProperty();
         goldenDirectory = objects.directoryProperty();
+        compileTestSourceDirectory = objects.directoryProperty();
     }
 
     public DirectoryProperty getJniZeroDirectory() { return jniZeroDirectory; }
     public DirectoryProperty getGoldenDirectory() { return goldenDirectory; }
+    public DirectoryProperty getCompileTestSourceDirectory() { return compileTestSourceDirectory; }
 }

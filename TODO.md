@@ -21,6 +21,9 @@
 - [x] 新增/删除 JNI 类时正确清理输出并使增量任务失效。
 - [x] 添加自动发现的正向、忽略、伪注解和重复类名测试。
 - [x] 对非法 `@NativeMethods` 容器、方法体、重载、默认 package 和不支持类型提供源码位置诊断。
+- [x] 建立 JNI 标准类型双向覆盖矩阵：全部受支持 `Type` 的 proxy、descriptor、header、javac 与 NDK compile case。
+- [x] 对全部 primitive array 和任意业务 object 保持明确的生成期负向覆盖。
+- [x] 在 Debug APK/ART 上运行全部 12 个受支持类型的 Java → C++ → Java round-trip matrix。
 - [x] 在无 Python、零逐类配置下复验 golden、直接 CMake task、四 ABI、R8、设备运行和 configuration cache。
 
 ## 已完成

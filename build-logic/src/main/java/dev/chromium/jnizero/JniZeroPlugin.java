@@ -44,6 +44,17 @@ public class JniZeroPlugin implements Plugin<Project> {
             task.getHeaderOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/jniZero/main/headers"));
             task.getBindingReport().set(project.getLayout().getBuildDirectory().file("reports/jniZero/bindings.json"));
         });
+        TaskProvider<GenerateJniZeroTask> generateCompileFixtures = project.getTasks().register(
+                "generateJniZeroCompileFixtures", GenerateJniZeroTask.class, task -> {
+                    task.setGroup("verification");
+                    task.setDescription("Generates JNI Zero headers used by the NDK compile-test matrix.");
+                    task.getJavaSources().from(extension.getCompileTestSourceDirectory().map(directory ->
+                            directory.getAsFileTree().matching(patterns -> patterns.include("**/*.java"))));
+                    task.getJavaOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/jniZero/compileFixtures/java"));
+                    task.getHeaderOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/jniZero/compileFixtures/headers"));
+                    task.getBindingReport().set(project.getLayout().getBuildDirectory().file("reports/jniZero/compile-fixtures.json"));
+                    task.onlyIf(ignored -> extension.getCompileTestSourceDirectory().isPresent());
+                });
 
         Action<Variant> configureVariant = variant -> {
             SourceDirectories java = variant.getSources().getJava();
@@ -53,6 +64,14 @@ public class JniZeroPlugin implements Plugin<Project> {
             // Keep this one isolated compatibility adapter so CMake never races header generation.
             project.getTasks().matching(task -> task.getName().equals("pre" + suffix + "Build"))
                     .configureEach(task -> task.dependsOn(generate));
+            if ("debug".equals(variant.getName())) {
+                if (java != null) {
+                    java.addGeneratedSourceDirectory(
+                            generateCompileFixtures, GenerateJniZeroTask::getJavaOutputDirectory);
+                }
+                project.getTasks().matching(task -> task.getName().equals("pre" + suffix + "Build"))
+                        .configureEach(task -> task.dependsOn(generateCompileFixtures));
+            }
         };
         components.onVariants(components.selector().all(), configureVariant);
         registerGoldenTasks(project, extension, generate);

@@ -1,10 +1,17 @@
 set(JNI_ZERO_COMPILE_TEST_ROOT "${JNI_ZERO_INCLUDE_ROOT}/testdata/jni_zero/compile_test")
-set(JNI_ZERO_COMPILE_TEST_GENERATED "${JNI_ZERO_COMPILE_TEST_ROOT}/generated")
-file(GLOB JNI_ZERO_COMPILE_TEST_INPUTS "${JNI_ZERO_COMPILE_TEST_ROOT}/*.cc")
+if(NOT DEFINED JNI_ZERO_TEST_HEADERS OR NOT EXISTS "${JNI_ZERO_TEST_HEADERS}")
+    message(FATAL_ERROR "JNI_ZERO_TEST_HEADERS must point to AGP-generated compile fixtures")
+endif()
+file(
+    GLOB JNI_ZERO_COMPILE_TEST_INPUTS
+    "${JNI_ZERO_COMPILE_TEST_ROOT}/*.cc"
+    "${JNI_ZERO_COMPILE_TEST_ROOT}/*.java"
+    "${JNI_ZERO_TEST_HEADERS}/*.h"
+)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${JNI_ZERO_COMPILE_TEST_INPUTS} "${CMAKE_CURRENT_LIST_FILE}")
 
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-set(JNI_ZERO_COMPILE_TEST_INCLUDE_DIRECTORIES "${JNI_ZERO_INCLUDE_ROOT};${JNI_ZERO_COMPILE_TEST_GENERATED}")
+set(JNI_ZERO_COMPILE_TEST_INCLUDE_DIRECTORIES "${JNI_ZERO_INCLUDE_ROOT};${JNI_ZERO_TEST_HEADERS}")
 
 function(verify_jni_zero_compile_case CASE_NAME EXPECT_SUCCESS)
     string(TOUPPER "${CASE_NAME}" CASE_VARIABLE_SUFFIX)
@@ -36,4 +43,5 @@ endfunction()
 verify_jni_zero_compile_case(correct_signature ON)
 verify_jni_zero_compile_case(missing_implementation OFF)
 verify_jni_zero_compile_case(wrong_signature OFF)
-message(STATUS "Verified JNI Zero C++ signatures: correct succeeds; missing/wrong fail")
+verify_jni_zero_compile_case(standard_types ON)
+message(STATUS "Verified JNI Zero C++ signatures and the complete supported JNI type matrix")
