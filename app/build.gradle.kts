@@ -34,6 +34,10 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        providers.gradleProperty("jniZeroAbis").orNull?.let { value ->
+            ndk.abiFilters += value.split(',').map(String::trim).filter(String::isNotEmpty)
+        }
+
         externalNativeBuild {
             cmake {
                 arguments(

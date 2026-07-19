@@ -1,0 +1,61 @@
+name: Android
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/wrapper-validation@v4
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install fixed Android toolchain
+        run: |
+          sdkmanager \
+            'platforms;android-36' \
+            'build-tools;36.0.0' \
+            'ndk;27.0.12077973' \
+            'cmake;3.22.1'
+
+      - name: Verify JVM codegen
+        run: ./gradlew -p build-logic :jni-zero-codegen:check --no-daemon
+
+      - name: Build and check arm64-v8a
+        run: |
+          ./gradlew \
+            -PjniZeroAbis=arm64-v8a \
+            :app:assembleDebug \
+            :app:assembleRelease \
+            :app:check \
+            --configuration-cache \
+            --no-daemon
+
+      - name: Verify configuration cache reuse
+        run: |
+          ./gradlew \
+            -PjniZeroAbis=arm64-v8a \
+            :app:assembleDebug \
+            :app:assembleRelease \
+            :app:check \
+            --configuration-cache \
+            --no-daemon
+
+      - name: Verify 16 KB alignment
+        run: ./scripts/verify_16k_alignment.sh

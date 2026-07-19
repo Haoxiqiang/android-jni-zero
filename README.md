@@ -101,6 +101,21 @@ Debug arm64 CMake 配置还会验证三组 C++ compile fixtures：正确签名�
 ./scripts/verify_release_jni_zero.sh "$ANDROID_SDK_ROOT/platform-tools/adb"
 ```
 
+无需设备的产物对齐检查：
+
+```bash
+./scripts/verify_16k_alignment.sh
+```
+
+CI 固定使用 JDK 17、SDK 36、NDK 27.0.12077973 和 CMake 3.22.1，只构建
+`arm64-v8a` 以控制耗时，并验证 JVM codegen、Debug/Release、R8、golden、C++
+签名、configuration cache 复用以及 APK/ELF 的 16 KB 对齐。Gradle Wrapper
+分发包由 `distributionSha256Sum` 固定。
+
+本工程还在排除 `.git`、`local.properties`、Gradle project cache、`build/` 与
+`.cxx/` 后的独立临时目录完成过 Debug、Release 和 `check`，验证构建路径不依赖
+Chromium checkout 或当前工作区的历史产物。
+
 升级 AGP 时必须重新验证插件编译、直接 CMake task、configuration cache、四 ABI、golden、R8 和设备运行。上游 runtime 来源固定在 `third_party/jni_zero/REVISION`；同步规则见 `third_party/jni_zero/README.md`。
 
 更多设计背景见 [JVM Codegen 迁移记录](docs/JVM_CODEGEN_PLAN.md)、[开发者体验设计](docs/DEVELOPER_EXPERIENCE_PLAN.md) 和 [Chromium 实现分析](docs/CHROMIUM_ANALYSIS.md)。

@@ -49,9 +49,9 @@
 - [x] 为已承诺能力添加 generator golden test。
 - [x] 添加 C++ compile test，覆盖缺失实现和错误签名。
 - [x] 添加 Release + R8 双向调用测试。
-- [ ] 在无 Chromium checkout 的干净环境完成 Debug/Release 构建。
-- [ ] 建立最小 CI：JDK 17、arm64-v8a、configuration cache、16 KB ELF/ZIP 对齐。
-- [ ] 给 Gradle Wrapper 增加 distribution SHA-256。
+- [x] 在无 Chromium checkout、`.git`、`local.properties` 和既有构建目录的临时环境完成 Debug/Release 构建。
+- [x] 建立最小 CI：JDK 17、arm64-v8a、configuration cache、16 KB ELF/ZIP 对齐。
+- [x] 给 Gradle Wrapper 增加 distribution SHA-256。
 
 ## 业务迁移
 
