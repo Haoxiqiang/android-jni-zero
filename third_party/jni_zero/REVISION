@@ -1,0 +1,3 @@
+# Chromium revision from which this allowlisted JNI Zero subset was copied.
+chromium_revision=c41b3e47e69c929c79773167979e00d206675cb0
+upstream_path=third_party/jni_zero

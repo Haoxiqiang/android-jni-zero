@@ -1,0 +1,124 @@
+package dev.chromium.jnizero;
+
+import com.android.build.api.variant.AndroidComponentsExtension;
+import com.android.build.api.variant.SourceDirectories;
+import com.android.build.api.variant.Variant;
+import org.gradle.api.Action;
+import org.gradle.api.Plugin;
+import org.gradle.api.Project;
+import org.gradle.api.tasks.TaskProvider;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Wires per-variant JNI Zero proxy generation into AGP's public Sources API. */
+public class JniZeroPlugin implements Plugin<Project> {
+    @Override
+    public void apply(Project project) {
+        JniZeroExtension extension =
+                project.getExtensions().create("jniZero", JniZeroExtension.class);
+        extension.getJniZeroDirectory()
+                .convention(
+                        project.getRootProject()
+                                .getLayout()
+                                .getProjectDirectory()
+                                .dir("third_party/jni_zero"));
+        AtomicBoolean configured = new AtomicBoolean();
+
+        for (String androidPluginId :
+                new String[] {"com.android.application", "com.android.library"}) {
+            project.getPluginManager()
+                    .withPlugin(
+                            androidPluginId,
+                            ignored -> {
+                                if (!configured.compareAndSet(false, true)) {
+                                    throw new IllegalStateException(
+                                            "Apply only one Android application/library plugin.");
+                                }
+                                configureAndroidVariants(project, extension);
+                            });
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private void configureAndroidVariants(Project project, JniZeroExtension extension) {
+        AndroidComponentsExtension androidComponents =
+                project.getExtensions().getByType(AndroidComponentsExtension.class);
+
+        Action<Variant> configureVariant =
+                variant -> {
+                    String variantName = variant.getName();
+                    String taskSuffix =
+                            Character.toUpperCase(variantName.charAt(0))
+                                    + variantName.substring(1);
+                    TaskProvider<GenerateJniZeroTask> taskProvider =
+                            project.getTasks()
+                                    .register(
+                                            "generate" + taskSuffix + "JniZero",
+                                            GenerateJniZeroTask.class,
+                                            task -> {
+                                                task.setGroup("jni zero");
+                                                task.setDescription(
+                                                        "Generates JNI Zero bindings for the "
+                                                                + variantName
+                                                                + " variant.");
+                                                task.getJniZeroDirectory()
+                                                        .set(extension.getJniZeroDirectory());
+                                                task.getGeneratorSources()
+                                                        .from(
+                                                                extension
+                                                                        .getJniZeroDirectory()
+                                                                        .map(
+                                                                                jniZeroDirectory ->
+                                                                                        jniZeroDirectory
+                                                                                                .getAsFileTree()
+                                                                                                .matching(
+                                                                                                        patterns ->
+                                                                                                                patterns
+                                                                                                                        .include(
+                                                                                                                                "*.py",
+                                                                                                                                "codegen/*.py"))));
+                                                task.getJavaSources()
+                                                        .from(extension.getJavaSources());
+                                                task.getPythonExecutable()
+                                                        .set(extension.getPythonExecutable());
+                                                task.getIncludePathPrefix()
+                                                        .set(extension.getIncludePathPrefix());
+                                                task.getAllowPrivateCalledByNatives()
+                                                        .set(
+                                                                extension
+                                                                        .getAllowPrivateCalledByNatives());
+                                                task.getJavaOutputDirectory()
+                                                        .set(
+                                                                project.getLayout()
+                                                                        .getBuildDirectory()
+                                                                        .dir(
+                                                                                "generated/jniZero/"
+                                                                                        + variantName
+                                                                                        + "/java"));
+                                                task.getHeaderOutputDirectory()
+                                                        .set(
+                                                                project.getLayout()
+                                                                        .getBuildDirectory()
+                                                                        .dir(
+                                                                                "generated/jniZero/"
+                                                                                        + variantName
+                                                                                        + "/headers"));
+                                                task.getGeneratedSrcJar()
+                                                        .set(
+                                                                project.getLayout()
+                                                                        .getBuildDirectory()
+                                                                        .file(
+                                                                                "generated/jniZero/"
+                                                                                        + variantName
+                                                                                        + "/bindings.srcjar"));
+                                            });
+
+                    SourceDirectories javaSources = variant.getSources().getJava();
+                    if (javaSources != null) {
+                        javaSources.addGeneratedSourceDirectory(
+                                taskProvider, GenerateJniZeroTask::getJavaOutputDirectory);
+                    }
+                };
+        androidComponents.onVariants(androidComponents.selector().all(), configureVariant);
+    }
+}
