@@ -48,7 +48,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // This repository is an executable sample, so use the debug key only to make the
+            // minified release artifact installable for the on-device JNI verification.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 jniZeroDir.resolve("proguard.flags"),

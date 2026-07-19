@@ -64,6 +64,8 @@ app/
   src/main/cpp/
     CMakeLists.txt              native 生成与最小 JNI Zero runtime
     native_bridge.cc            C++ 实现
+scripts/
+  verify_release_jni_zero.sh    设备端 Release + R8 双向 JNI 自检
 docs/
   CHROMIUM_ANALYSIS.md          Chromium 实现分析
   MIGRATION_PLAN.md             分阶段迁移方案
@@ -133,6 +135,22 @@ Debug 的 arm64-v8a CMake 配置还会使用真实 Android toolchain 运行三�
 - 返回类型错误的实现必须编译失败。
 
 `./gradlew :app:assembleDebug` 会自动执行这些检查。fixtures 或校验脚本变化已加入 `CMAKE_CONFIGURE_DEPENDS`，不会因为已有 CMake 配置而漏测。预期失败的诊断保存在 ABI 构建目录的 `jni_zero_compile_tests/*.log`，用于确认失败来自被测 JNI 方法而非工具链配置。
+
+## Release + R8 运行验证
+
+Release 构建启用了 R8，并仅为这个可执行示例使用 debug signing key，使产物可以安装到测试设备。该签名配置不能复制到真实产品发布流程。
+
+```bash
+./gradlew :app:assembleRelease
+./scripts/verify_release_jni_zero.sh "$ANDROID_SDK_ROOT/platform-tools/adb"
+```
+
+脚本安装 `app-release.apk`、启动 `MainActivity` 并读取 UI hierarchy，同时断言：
+
+- Java -> C++：`Native add(20, 22) = 42`。
+- C++ -> Java：`Java callback received: AGP`。
+
+脚本第一个参数是 adb 路径，第二个可选参数是 APK 路径。已在 16 KB page-size 的 arm64 模拟器完成 minified Release 验证；APK 同时通过 v1/v2 签名检查和 `zipalign -P 16`。
 
 Gradle 任务生成的 header 用于检查生成结果。真正参与 native 编译的 header 由 CMake 根据同一 binding 清单生成到 ABI 专属 `.cxx` 目录。
 
