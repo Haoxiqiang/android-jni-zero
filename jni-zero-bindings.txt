@@ -1,2 +1,0 @@
-# java_source | header_basename | native_target | allow_private_called_by_natives
-app/src/main/java/com/example/jnizero/JniZeroDemo.java | JniZeroDemo | jni_zero_demo | true

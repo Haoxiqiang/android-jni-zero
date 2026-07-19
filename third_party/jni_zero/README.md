@@ -12,15 +12,12 @@ Normal builds use only these checked-in files and never download or update them.
 
 ## Allowlist
 
-Generator entry points and dependencies:
-`common.py`, `java_lang_classes.py`, `java_types.py`, `jni_generator.py`,
-`jni_registration_generator.py`, `jni_zero.py`, `parse.py`, `proxy.py`, and all
-checked-in files under `codegen/`.
+Code generation is implemented by the repository's pure JVM module under
+`build-logic/jni-zero-codegen`. No Chromium Python generator is vendored or run.
 
 Java API/runtime inputs:
-`CalledByNative.java`, `CheckDiscard.java`, `JNINamespace.java`, `JniInit.java`,
-`JniTestInstanceHolder.java`, `NativeMethods.java`, `UsedReflectively.java`,
-`internal/NullUnmarked.java`, and `internal/Nullable.java`.
+`CalledByNative.java`, `JNINamespace.java`, `JniInit.java`, `NativeMethods.java`,
+and `UsedReflectively.java`.
 
 C++ runtime and required headers:
 `common_apis.h`, `default_conversions.h`, `java_refs.cc`, `java_refs.h`,
@@ -34,9 +31,9 @@ Anything not listed above is excluded unless a concrete binding requires it.
 ## Updating from Chromium
 
 1. Choose and record one Chromium commit; do not sync from a moving branch.
-2. Compare the allowlist with that commit's `third_party/jni_zero` files and copy
-   only files already in scope. Review new transitive imports/includes before
-   adding anything.
+2. Compare the runtime allowlist with that commit and copy only files already in
+   scope. Generator changes must be ported deliberately to the bounded JVM engine;
+   do not reintroduce Python scripts or subprocess generation.
 3. Update `REVISION` and preserve `LICENSE` plus upstream copyright headers.
 4. Run `./gradlew --offline :app:assembleDebug :app:lintDebug`.
 5. Inspect generated Java/header changes. Treat unexpected binding or exported

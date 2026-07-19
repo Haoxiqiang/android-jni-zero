@@ -4,23 +4,23 @@
 
 ## P0：开发者无感知与无 Python 构建
 
-- [ ] 新建与 AGP 解耦的纯 JVM `jni-zero-codegen` 模块。
-- [ ] 使用 JDK Java Compiler Tree API 实现 parser 和稳定 JNI IR。
-- [ ] 默认发现模块 `src/main/java` 中真实使用 JNI Zero 注解的文件。
-- [ ] 忽略普通 Java 文件、注释和字符串中的伪注解。
-- [ ] 从 Java 文件名推导 header basename，并明确报告重复 basename。
-- [ ] 用 JVM emitter 生成 Java proxy，并通过现有 Java golden。
-- [ ] 用 JVM emitter 生成 shared/unshared headers 和 `JniInit` header。
-- [ ] 保持正确/缺失/错误签名 C++ compile fixtures 的现有行为。
-- [ ] `GenerateJniZeroTask` 进程内调用 JVM engine，删除 `ExecOperations`。
-- [ ] AGP task 同时输出 Java、headers 和 report，并接入 variant pre-build。
-- [ ] CMake改为只消费 generated headers，不调用任何 generator。
-- [ ] 生成有序的机器 binding report，仅用于诊断和测试。
-- [ ] 删除 `jni-zero-bindings.txt`、`JniZeroBindings` 和对应手写 DSL。
-- [ ] 删除 Gradle/CMake 的 Python调用和不再需要的 vendored Python文件。
-- [ ] 新增/删除 JNI 类时正确清理输出并使增量任务失效。
-- [ ] 添加自动发现的正向、忽略、伪注解和重复类名测试。
-- [ ] 在无 Python、零逐类配置下复验 golden、直接 CMake task、四 ABI、R8、设备运行和 configuration cache。
+- [x] 新建与 AGP 解耦的纯 JVM `jni-zero-codegen` 模块。
+- [x] 使用 JDK Java Compiler Tree API 实现 parser 和稳定 JNI IR。
+- [x] 默认发现模块 `src/main/java` 中真实使用 JNI Zero 注解的文件。
+- [x] 忽略普通 Java 文件、注释和字符串中的伪注解。
+- [x] 从 Java 文件名推导 header basename，并明确报告重复 basename。
+- [x] 用 JVM emitter 生成 Java proxy，并通过现有 Java golden。
+- [x] 用 JVM emitter 生成 shared/unshared headers 和 `JniInit` header。
+- [x] 保持正确/缺失/错误签名 C++ compile fixtures 的现有行为。
+- [x] `GenerateJniZeroTask` 进程内调用 JVM engine，删除 `ExecOperations`。
+- [x] AGP task 同时输出 Java、headers 和 report，并接入 variant pre-build。
+- [x] CMake改为只消费 generated headers，不调用任何 generator。
+- [x] 生成有序的机器 binding report，仅用于诊断和测试。
+- [x] 删除 `jni-zero-bindings.txt`、`JniZeroBindings` 和对应手写 DSL。
+- [x] 删除 Gradle/CMake 的 Python调用和不再需要的 vendored Python文件。
+- [x] 新增/删除 JNI 类时正确清理输出并使增量任务失效。
+- [x] 添加自动发现的正向、忽略、伪注解和重复类名测试。
+- [x] 在无 Python、零逐类配置下复验 golden、直接 CMake task、四 ABI、R8、设备运行和 configuration cache。
 
 ## 已完成
 
@@ -39,7 +39,7 @@
 ## P0：独立可用
 
 - [x] 按实际使用文件建立 JNI Zero vendor allowlist。
-- [x] 同步最小 Python generator、Java API、C++ runtime 和 BSD `LICENSE` 到 `third_party/jni_zero`。
+- [x] 同步最小 Java API、C++ runtime 和 BSD `LICENSE` 到 `third_party/jni_zero`；JVM codegen 自研且不 vendor Python。
 - [x] 增加 `REVISION`，记录并校验上游 Chromium revision。
 - [x] 将 Gradle/CMake 输入切换为仓库内相对路径。
 - [x] 删除正常构建对 `chromiumSrcDir` 和外部 Chromium checkout 的依赖。

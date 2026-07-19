@@ -3,208 +3,76 @@ package dev.chromium.jnizero;
 import com.android.build.api.variant.AndroidComponentsExtension;
 import com.android.build.api.variant.SourceDirectories;
 import com.android.build.api.variant.Variant;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.gradle.api.Action;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.tasks.Sync;
 import org.gradle.api.tasks.TaskProvider;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
-/** Wires per-variant JNI Zero proxy generation into AGP's public Sources API. */
+/** Discovers annotated sources and wires one deterministic JVM generation task into AGP. */
 public class JniZeroPlugin implements Plugin<Project> {
     @Override
     public void apply(Project project) {
-        JniZeroExtension extension =
-                project.getExtensions().create("jniZero", JniZeroExtension.class);
-        extension.getJniZeroDirectory()
-                .convention(
-                        project.getRootProject()
-                                .getLayout()
-                                .getProjectDirectory()
-                                .dir("third_party/jni_zero"));
-        extension.getBindingsFile()
-                .convention(
-                        project.getRootProject()
-                                .getLayout()
-                                .getProjectDirectory()
-                                .file("jni-zero-bindings.txt"));
-        extension.getGoldenDirectory()
-                .convention(
-                        project.getRootProject()
-                                .getLayout()
-                                .getProjectDirectory()
-                                .dir("testdata/jni_zero/golden"));
+        JniZeroExtension extension = project.getExtensions().create("jniZero", JniZeroExtension.class);
+        extension.getJniZeroDirectory().convention(project.getRootProject().getLayout().getProjectDirectory().dir("third_party/jni_zero"));
+        extension.getGoldenDirectory().convention(project.getRootProject().getLayout().getProjectDirectory().dir("testdata/jni_zero/golden"));
         AtomicBoolean configured = new AtomicBoolean();
-
-        for (String androidPluginId :
-                new String[] {"com.android.application", "com.android.library"}) {
-            project.getPluginManager()
-                    .withPlugin(
-                            androidPluginId,
-                            ignored -> {
-                                if (!configured.compareAndSet(false, true)) {
-                                    throw new IllegalStateException(
-                                            "Apply only one Android application/library plugin.");
-                                }
-                                configureAndroidVariants(project, extension);
-                            });
+        for (String id : new String[] {"com.android.application", "com.android.library"}) {
+            project.getPluginManager().withPlugin(id, ignored -> {
+                if (!configured.compareAndSet(false, true)) throw new IllegalStateException("Apply only one Android application/library plugin.");
+                configure(project, extension);
+            });
         }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private void configureAndroidVariants(Project project, JniZeroExtension extension) {
-        AndroidComponentsExtension androidComponents =
-                project.getExtensions().getByType(AndroidComponentsExtension.class);
+    private void configure(Project project, JniZeroExtension extension) {
+        AndroidComponentsExtension components = project.getExtensions().getByType(AndroidComponentsExtension.class);
+        var agp = components.getPluginVersion();
+        if (agp.getMajor() != 8 || agp.getMinor() != 13 || agp.getMicro() != 2) {
+            throw new IllegalStateException("dev.chromium.jni-zero supports AGP 8.13.2; found "
+                    + components.getPluginVersion()
+                    + ". Re-run the native task-graph and configuration-cache contract tests before upgrading.");
+        }
+        TaskProvider<GenerateJniZeroTask> generate = project.getTasks().register("generateJniZero", GenerateJniZeroTask.class, task -> {
+            task.setGroup("jni zero");
+            task.setDescription("Discovers JNI Zero annotations and generates Java/C++ bindings using the built-in JVM engine.");
+            task.getJavaSources().from(project.fileTree("src/main/java", tree -> tree.include("**/*.java")));
+            task.getJavaSources().from(extension.getJniZeroDirectory().file("java/src/org/jni_zero/JniInit.java"));
+            task.getJavaOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/jniZero/main/java"));
+            task.getHeaderOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/jniZero/main/headers"));
+            task.getBindingReport().set(project.getLayout().getBuildDirectory().file("reports/jniZero/bindings.json"));
+        });
 
-        Action<Variant> configureVariant =
-                variant -> {
-                    String variantName = variant.getName();
-                    String taskSuffix =
-                            Character.toUpperCase(variantName.charAt(0))
-                                    + variantName.substring(1);
-                    TaskProvider<GenerateJniZeroTask> taskProvider =
-                            project.getTasks()
-                                    .register(
-                                            "generate" + taskSuffix + "JniZero",
-                                            GenerateJniZeroTask.class,
-                                            task -> {
-                                                task.setGroup("jni zero");
-                                                task.setDescription(
-                                                        "Generates JNI Zero bindings for the "
-                                                                + variantName
-                                                                + " variant.");
-                                                task.getJniZeroDirectory()
-                                                        .set(extension.getJniZeroDirectory());
-                                                task.getGeneratorSources()
-                                                        .from(
-                                                                extension
-                                                                        .getJniZeroDirectory()
-                                                                        .map(
-                                                                                jniZeroDirectory ->
-                                                                                        jniZeroDirectory
-                                                                                                .getAsFileTree()
-                                                                                                .matching(
-                                                                                                        patterns ->
-                                                                                                                patterns
-                                                                                                                        .include(
-                                                                                                                                "*.py",
-                                                                                                                                "codegen/*.py"))));
-                                                task.getBindingsFile()
-                                                        .set(extension.getBindingsFile());
-                                                String bindingsContents =
-                                                        project.getProviders()
-                                                                .fileContents(
-                                                                        extension
-                                                                                .getBindingsFile())
-                                                                .getAsText()
-                                                                .get();
-                                                task.getJavaSources()
-                                                        .from(
-                                                                JniZeroBindings.javaSourceFiles(
-                                                                        extension
-                                                                                .getBindingsFile()
-                                                                                .get()
-                                                                                .getAsFile(),
-                                                                        bindingsContents));
-                                                task.getPythonExecutable()
-                                                        .set(extension.getPythonExecutable());
-                                                task.getIncludePathPrefix()
-                                                        .set(extension.getIncludePathPrefix());
-                                                task.getJavaOutputDirectory()
-                                                        .set(
-                                                                project.getLayout()
-                                                                        .getBuildDirectory()
-                                                                        .dir(
-                                                                                "generated/jniZero/"
-                                                                                        + variantName
-                                                                                        + "/java"));
-                                                task.getHeaderOutputDirectory()
-                                                        .set(
-                                                                project.getLayout()
-                                                                        .getBuildDirectory()
-                                                                        .dir(
-                                                                                "generated/jniZero/"
-                                                                                        + variantName
-                                                                                        + "/headers"));
-                                                task.getGeneratedSrcJar()
-                                                        .set(
-                                                                project.getLayout()
-                                                                        .getBuildDirectory()
-                                                                        .file(
-                                                                                "generated/jniZero/"
-                                                                                        + variantName
-                                                                                        + "/bindings.srcjar"));
-                                            });
-
-                    SourceDirectories javaSources = variant.getSources().getJava();
-                    if (javaSources != null) {
-                        javaSources.addGeneratedSourceDirectory(
-                                taskProvider, GenerateJniZeroTask::getJavaOutputDirectory);
-                    }
-                    if ("debug".equals(variantName)) {
-                        registerGoldenTasks(project, extension, taskProvider);
-                    }
-                };
-        androidComponents.onVariants(androidComponents.selector().all(), configureVariant);
+        Action<Variant> configureVariant = variant -> {
+            SourceDirectories java = variant.getSources().getJava();
+            if (java != null) java.addGeneratedSourceDirectory(generate, GenerateJniZeroTask::getJavaOutputDirectory);
+            String suffix = Character.toUpperCase(variant.getName().charAt(0)) + variant.getName().substring(1);
+            // AGP 8.x exposes generated Java sources publicly, but not generated native include dirs.
+            // Keep this one isolated compatibility adapter so CMake never races header generation.
+            project.getTasks().matching(task -> task.getName().equals("pre" + suffix + "Build"))
+                    .configureEach(task -> task.dependsOn(generate));
+        };
+        components.onVariants(components.selector().all(), configureVariant);
+        registerGoldenTasks(project, extension, generate);
     }
 
-    private void registerGoldenTasks(
-            Project project,
-            JniZeroExtension extension,
-            TaskProvider<GenerateJniZeroTask> generateTask) {
-        TaskProvider<VerifyJniZeroGoldenTask> verifyTask =
-                project.getTasks()
-                        .register(
-                                "verifyJniZeroGolden",
-                                VerifyJniZeroGoldenTask.class,
-                                task -> {
-                                    task.setGroup("verification");
-                                    task.setDescription(
-                                            "Verifies generated JNI Zero sources against "
-                                                    + "reviewed golden files.");
-                                    task.getActualJavaDirectory()
-                                            .set(
-                                                    generateTask.flatMap(
-                                                            GenerateJniZeroTask
-                                                                    ::getJavaOutputDirectory));
-                                    task.getActualHeaderDirectory()
-                                            .set(
-                                                    generateTask.flatMap(
-                                                            GenerateJniZeroTask
-                                                                    ::getHeaderOutputDirectory));
-                                    task.getGoldenDirectory()
-                                            .set(extension.getGoldenDirectory());
-                                    task.getVerificationMarker()
-                                            .set(
-                                                    project.getLayout()
-                                                            .getBuildDirectory()
-                                                            .file(
-                                                                    "reports/jniZero/golden/"
-                                                                            + "verified.txt"));
-                                });
-
-        project.getTasks()
-                .register(
-                        "updateJniZeroGolden",
-                        Sync.class,
-                        task -> {
-                            task.setGroup("jni zero");
-                            task.setDescription(
-                                    "Overwrites JNI Zero golden files with current generated "
-                                            + "outputs.");
-                            task.dependsOn(generateTask);
-                            task.into(extension.getGoldenDirectory());
-                            task.from(
-                                    generateTask.flatMap(
-                                            GenerateJniZeroTask::getJavaOutputDirectory),
-                                    spec -> spec.into("java"));
-                            task.from(
-                                    generateTask.flatMap(
-                                            GenerateJniZeroTask::getHeaderOutputDirectory),
-                                    spec -> spec.into("headers"));
-                        });
-
-        project.getTasks().named("check").configure(task -> task.dependsOn(verifyTask));
+    private void registerGoldenTasks(Project project, JniZeroExtension extension, TaskProvider<GenerateJniZeroTask> generate) {
+        TaskProvider<VerifyJniZeroGoldenTask> verify = project.getTasks().register("verifyJniZeroGolden", VerifyJniZeroGoldenTask.class, task -> {
+            task.setGroup("verification");
+            task.getActualJavaDirectory().set(generate.flatMap(GenerateJniZeroTask::getJavaOutputDirectory));
+            task.getActualHeaderDirectory().set(generate.flatMap(GenerateJniZeroTask::getHeaderOutputDirectory));
+            task.getGoldenDirectory().set(extension.getGoldenDirectory());
+            task.getVerificationMarker().set(project.getLayout().getBuildDirectory().file("reports/jniZero/golden/verified.txt"));
+        });
+        project.getTasks().register("updateJniZeroGolden", Sync.class, task -> {
+            task.setGroup("jni zero");
+            task.dependsOn(generate);
+            task.into(extension.getGoldenDirectory());
+            task.from(generate.flatMap(GenerateJniZeroTask::getJavaOutputDirectory), spec -> spec.into("java"));
+            task.from(generate.flatMap(GenerateJniZeroTask::getHeaderOutputDirectory), spec -> spec.into("headers"));
+        });
+        project.getTasks().named("check").configure(task -> task.dependsOn(verify));
     }
 }

@@ -1,5 +1,7 @@
 # JNI Zero 开发者无感知改进计划
 
+> 状态：核心链路已按本计划完成，binding 清单和 Python 生产依赖已经删除。
+
 ## 第一原则
 
 本工程存在的首要意义，是让 JNI 边界由 Java 注解和 C++ 类型系统表达，并消除开发者手工维护 Java source、header 名、JNI symbol 和生成参数之间的映射。
@@ -56,7 +58,7 @@
 “无感知”只表示正常开发不需要配置，不表示构建行为不可见。每次生成都应产生类似下面的 report：
 
 ```text
-build/generated/jniZero/main/bindings.json
+build/reports/jniZero/bindings.json
 ```
 
 report 至少包含：

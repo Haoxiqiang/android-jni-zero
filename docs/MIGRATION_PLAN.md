@@ -92,7 +92,7 @@ app/                         业务调用与 C++ 实现
 
 ## 阶段 C：统一绑定声明（过渡阶段，已完成）
 
-仓库根目录的 `jni-zero-bindings.txt` 是业务 binding 的唯一构建声明，表达：
+过渡期曾使用 `jni-zero-bindings.txt` 作为业务 binding 清单；该机制现已被 AGP 内置 JVM 自动发现替代。历史设计表达：
 
 - Java source。
 - 归属的 native target。

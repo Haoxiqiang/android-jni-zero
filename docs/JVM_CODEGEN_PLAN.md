@@ -1,5 +1,7 @@
 # AGP 内置 JVM Codegen 迁移计划
 
+> 状态：核心迁移已完成。本文保留设计决策与验收边界；完成情况以 `TODO.md` 为准。
+
 ## 目标
 
 生产构建不调用 Python，也不要求开发机安装 Python。当前工程使用到的 JNI Zero 解析和生成能力直接移植为纯 JVM codegen，并由 AGP plugin 的 cacheable task 在 Gradle 进程内调用。
@@ -49,14 +51,14 @@ build-logic/
 只移植当前承诺维护的语义：
 
 - `@NativeMethods` nested interface。
-- `@CalledByNative` static/instance method。
+- `@CalledByNative` static method。
 - `@JNINamespace`。
-- primitive、`String` 和普通 Java object/reference。
+- primitive、`String`，以及 runtime `JniInit` 使用的 `Object` / `Object[]`。
 - per-file native methods。
 - Java proxy、shared header、unshared header。
 - `DEFINE_JNI` 的正确/缺失/错误签名检查。
 - `JniInit` 所需 header。
-- 当前 testing override 和 nullability 注解输出。
+- 确定性 Java proxy 输出；当前业务没有 testing override，因此不移植。
 
 明确不移植：
 
@@ -149,7 +151,7 @@ AGP task 生成稳定目录：
 ```text
 app/build/generated/jniZero/main/java/
 app/build/generated/jniZero/main/headers/
-app/build/generated/jniZero/main/bindings.json
+app/build/reports/jniZero/bindings.json
 ```
 
 CMake只做三件事：

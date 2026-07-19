@@ -4,15 +4,15 @@ plugins {
 }
 
 val jniZeroDir = rootProject.layout.projectDirectory.dir("third_party/jni_zero").asFile
-val jniZeroBindingsFile =
-    rootProject.layout.projectDirectory.file("jni-zero-bindings.txt").asFile
+val jniZeroGeneratedHeaders =
+    layout.buildDirectory.dir("generated/jniZero/main/headers").get().asFile
 val jniZeroRevision =
     providers
         .fileContents(rootProject.layout.projectDirectory.file("third_party/jni_zero/REVISION"))
         .asText
         .get()
 
-check(jniZeroDir.resolve("jni_zero.py").isFile) {
+check(jniZeroDir.resolve("jni_zero.h").isFile) {
     "Vendored JNI Zero was not found under $jniZeroDir."
 }
 check(Regex("(?m)^chromium_revision=[0-9a-f]{40}$").containsMatchIn(jniZeroRevision)) {
@@ -39,7 +39,7 @@ android {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
-                    "-DJNI_ZERO_BINDINGS_FILE=${jniZeroBindingsFile.path}",
+                    "-DJNI_ZERO_GENERATED_HEADERS=${jniZeroGeneratedHeaders.path}",
                 )
                 cppFlags("-std=c++20")
             }

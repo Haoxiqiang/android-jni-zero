@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "jni-zero-build-logic"
+
+include(":jni-zero-codegen")

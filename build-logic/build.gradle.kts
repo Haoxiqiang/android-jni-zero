@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":jni-zero-codegen"))
     compileOnly("com.android.tools.build:gradle:8.13.2")
 }
 
