@@ -33,9 +33,11 @@ Java namespace 不在清单重复声明，生成器直接读取源码中的 pack
 2. 确认 C++ 实现所属的 CMake target 已存在。
 3. 在 `jni-zero-bindings.txt` 增加一行。
 4. C++ 包含 `<header_basename>_jni.h` 并实现生成签名。
-5. 运行 `./gradlew :app:assembleDebug`。
+5. 运行 `./gradlew :app:assembleDebug :app:verifyJniZeroGolden`。
 
 不再修改 `jniZero.javaSources`，也不再为每个类复制 `add_jni_zero_codegen()` 或 generator flags。
+
+新增 binding 会使 golden 校验报告新增文件。确认生成签名符合预期后，运行 `./gradlew :app:updateJniZeroGolden`，并在提交前审阅 `testdata/jni_zero/golden` 的完整 diff。
 
 ## 当前边界
 

@@ -26,7 +26,7 @@
 - [x] 增加显式上游同步说明；普通构建禁止隐式联网或自动更新。
 - [x] 定义一份最小 binding 清单，同时驱动 Gradle 与 CMake。
 - [x] 让新增 JNI 类只需要一条 binding 声明，不重复填写 generator flags。
-- [ ] 为已承诺能力添加 generator golden test。
+- [x] 为已承诺能力添加 generator golden test。
 - [ ] 添加 C++ compile test，覆盖缺失实现和错误签名。
 - [ ] 添加 Release + R8 双向调用测试。
 - [ ] 在无 Chromium checkout 的干净环境完成 Debug/Release 构建。

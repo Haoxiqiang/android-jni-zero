@@ -10,6 +10,7 @@ import javax.inject.Inject;
 /** Declarative inputs for JNI Zero source generation. */
 public class JniZeroExtension {
     private final DirectoryProperty jniZeroDirectory;
+    private final DirectoryProperty goldenDirectory;
     private final RegularFileProperty bindingsFile;
     private final Property<String> pythonExecutable;
     private final Property<String> includePathPrefix;
@@ -17,6 +18,7 @@ public class JniZeroExtension {
     @Inject
     public JniZeroExtension(ObjectFactory objects) {
         jniZeroDirectory = objects.directoryProperty();
+        goldenDirectory = objects.directoryProperty();
         bindingsFile = objects.fileProperty();
         pythonExecutable = objects.property(String.class).convention("python3");
         includePathPrefix =
@@ -29,6 +31,10 @@ public class JniZeroExtension {
 
     public RegularFileProperty getBindingsFile() {
         return bindingsFile;
+    }
+
+    public DirectoryProperty getGoldenDirectory() {
+        return goldenDirectory;
     }
 
     public Property<String> getPythonExecutable() {

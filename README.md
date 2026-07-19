@@ -12,6 +12,7 @@
 - CMake / NDK：生成 C++ header，编译 JNI Zero 最小运行时并打包四个 ABI。
 - 16 KB page size：为 NDK r27 启用 flexible page sizes。
 - R8：引用 Chromium 的 `proguard.flags`，保留 native 可访问成员。
+- Golden test：固定生成的 Java proxy 与 C++ headers，并接入 `check`。
 - Gradle Wrapper：Gradle 8.13；示例使用 AGP 8.13.2。
 
 工程已内置实际使用的 JNI Zero 最小子集，不依赖 Chromium checkout。上游来源固定为 Chromium revision `c41b3e47e69c929c79773167979e00d206675cb0`；构建不会联网或自动更新。
@@ -53,6 +54,7 @@ jni-zero-bindings.txt           Java/C++ binding 的唯一构建声明
 third_party/jni_zero/           固定 revision 的最小上游子集
   REVISION                      上游 Chromium commit
   README.md                     allowlist 与同步流程
+testdata/jni_zero/golden/       已审阅的 generator 输出基线
 app/
   build.gradle.kts              插件、JNI Zero Java 源与 CMake 配置
   src/main/java/.../
@@ -107,6 +109,21 @@ app/build/generated/jniZero/debug/java/
 app/build/generated/jniZero/debug/headers/
 app/build/generated/jniZero/debug/bindings.srcjar
 ```
+
+校验已审阅的生成结果：
+
+```bash
+./gradlew :app:verifyJniZeroGolden
+```
+
+`:app:check` 已依赖该任务。校验会比较完整文件集合和逐字节内容，失败时报告首个不同文件与行。若 generator 或 JNI API 的变化是有意的，显式更新后必须审阅 diff：
+
+```bash
+./gradlew :app:updateJniZeroGolden
+git diff -- testdata/jni_zero/golden
+```
+
+不要为了让构建通过而直接接受 golden 更新；生成的 JNI symbol、签名和 callback accessor 都属于需要审阅的边界变化。
 
 Gradle 任务生成的 header 用于检查生成结果。真正参与 native 编译的 header 由 CMake 根据同一 binding 清单生成到 ABI 专属 `.cxx` 目录。
 

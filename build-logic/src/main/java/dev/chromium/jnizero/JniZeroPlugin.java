@@ -6,6 +6,7 @@ import com.android.build.api.variant.Variant;
 import org.gradle.api.Action;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.tasks.Sync;
 import org.gradle.api.tasks.TaskProvider;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -28,6 +29,12 @@ public class JniZeroPlugin implements Plugin<Project> {
                                 .getLayout()
                                 .getProjectDirectory()
                                 .file("jni-zero-bindings.txt"));
+        extension.getGoldenDirectory()
+                .convention(
+                        project.getRootProject()
+                                .getLayout()
+                                .getProjectDirectory()
+                                .dir("testdata/jni_zero/golden"));
         AtomicBoolean configured = new AtomicBoolean();
 
         for (String androidPluginId :
@@ -135,7 +142,69 @@ public class JniZeroPlugin implements Plugin<Project> {
                         javaSources.addGeneratedSourceDirectory(
                                 taskProvider, GenerateJniZeroTask::getJavaOutputDirectory);
                     }
+                    if ("debug".equals(variantName)) {
+                        registerGoldenTasks(project, extension, taskProvider);
+                    }
                 };
         androidComponents.onVariants(androidComponents.selector().all(), configureVariant);
+    }
+
+    private void registerGoldenTasks(
+            Project project,
+            JniZeroExtension extension,
+            TaskProvider<GenerateJniZeroTask> generateTask) {
+        TaskProvider<VerifyJniZeroGoldenTask> verifyTask =
+                project.getTasks()
+                        .register(
+                                "verifyJniZeroGolden",
+                                VerifyJniZeroGoldenTask.class,
+                                task -> {
+                                    task.setGroup("verification");
+                                    task.setDescription(
+                                            "Verifies generated JNI Zero sources against "
+                                                    + "reviewed golden files.");
+                                    task.getActualJavaDirectory()
+                                            .set(
+                                                    generateTask.flatMap(
+                                                            GenerateJniZeroTask
+                                                                    ::getJavaOutputDirectory));
+                                    task.getActualHeaderDirectory()
+                                            .set(
+                                                    generateTask.flatMap(
+                                                            GenerateJniZeroTask
+                                                                    ::getHeaderOutputDirectory));
+                                    task.getGoldenDirectory()
+                                            .set(extension.getGoldenDirectory());
+                                    task.getVerificationMarker()
+                                            .set(
+                                                    project.getLayout()
+                                                            .getBuildDirectory()
+                                                            .file(
+                                                                    "reports/jniZero/golden/"
+                                                                            + "verified.txt"));
+                                });
+
+        project.getTasks()
+                .register(
+                        "updateJniZeroGolden",
+                        Sync.class,
+                        task -> {
+                            task.setGroup("jni zero");
+                            task.setDescription(
+                                    "Overwrites JNI Zero golden files with current generated "
+                                            + "outputs.");
+                            task.dependsOn(generateTask);
+                            task.into(extension.getGoldenDirectory());
+                            task.from(
+                                    generateTask.flatMap(
+                                            GenerateJniZeroTask::getJavaOutputDirectory),
+                                    spec -> spec.into("java"));
+                            task.from(
+                                    generateTask.flatMap(
+                                            GenerateJniZeroTask::getHeaderOutputDirectory),
+                                    spec -> spec.into("headers"));
+                        });
+
+        project.getTasks().named("check").configure(task -> task.dependsOn(verifyTask));
     }
 }

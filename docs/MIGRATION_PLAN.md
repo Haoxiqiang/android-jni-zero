@@ -112,11 +112,11 @@ namespace 不在清单重复填写，由 Java package / `@JNINamespace` 直接�
 
 验收标准：业务 JNI API 的 Java 声明就是边界文档；不再需要从手写 symbol 推断调用关系。
 
-## 阶段 E：维护与验收
+## 阶段 E：维护与验收（进行中）
 
 只维护覆盖已支持边界的测试：
 
-- generator golden test：`@NativeMethods`、`@CalledByNative`、namespace 和基础类型。
+- generator golden test：已覆盖 `@NativeMethods`、`@CalledByNative`、namespace、`String` 和 primitive；完整文件集合与内容接入 Gradle `check`。
 - C++ compile test：缺失实现或签名错误必须失败。
 - Android 端到端测试：双向调用、加载时序、Release + R8。
 - 构建测试：增量、configuration cache、arm64-v8a、16 KB page size。
