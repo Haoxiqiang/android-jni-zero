@@ -9,6 +9,7 @@ import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.OutputDirectory;
@@ -20,9 +21,7 @@ import org.gradle.process.ExecOperations;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import javax.inject.Inject;
 
@@ -53,14 +52,15 @@ public abstract class GenerateJniZeroTask extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getJavaSources();
 
+    @InputFile
+    @PathSensitive(PathSensitivity.RELATIVE)
+    public abstract RegularFileProperty getBindingsFile();
+
     @Input
     public abstract Property<String> getPythonExecutable();
 
     @Input
     public abstract Property<String> getIncludePathPrefix();
-
-    @Input
-    public abstract Property<Boolean> getAllowPrivateCalledByNatives();
 
     @OutputDirectory
     public abstract DirectoryProperty getJavaOutputDirectory();
@@ -73,30 +73,8 @@ public abstract class GenerateJniZeroTask extends DefaultTask {
 
     @TaskAction
     public void generate() {
-        List<File> inputs = new ArrayList<>(getJavaSources().getFiles());
-        inputs.sort((left, right) -> left.getAbsolutePath().compareTo(right.getAbsolutePath()));
-        if (inputs.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "No JNI Zero Java sources configured. "
-                            + "Add files with jniZero.javaSources.from(...).");
-        }
-
-        List<String> headerNames = new ArrayList<>();
-        Set<String> uniqueNames = new HashSet<>();
-        for (File source : inputs) {
-            if (!source.isFile() || !source.getName().endsWith(".java")) {
-                throw new IllegalArgumentException(
-                        "JNI Zero input must be a .java file: " + source);
-            }
-            String name =
-                    source.getName().substring(0, source.getName().length() - ".java".length())
-                            .replace("$", "__");
-            if (!uniqueNames.add(name)) {
-                throw new IllegalArgumentException(
-                        "JNI Zero inputs must have unique Java file names; duplicate: " + name);
-            }
-            headerNames.add(name);
-        }
+        List<JniZeroBindings.Binding> bindings =
+                JniZeroBindings.parse(getBindingsFile().get().getAsFile());
 
         File jniZeroDir = getJniZeroDirectory().get().getAsFile();
         File script = new File(jniZeroDir, "jni_zero.py");
@@ -126,13 +104,19 @@ public abstract class GenerateJniZeroTask extends DefaultTask {
         arguments.add("--per-file-natives");
         arguments.add("--use-std-primitive-types");
         arguments.add("--enable-definition-macros");
-        if (getAllowPrivateCalledByNatives().get()) {
+        if (bindings.get(0).getAllowPrivateCalledByNatives()) {
             arguments.add("--allow-private-called-by-natives");
         }
-        for (int i = 0; i < inputs.size(); i++) {
-            arguments.add("--input-file=" + inputs.get(i).getAbsolutePath());
-            arguments.add("--shared-header-name=" + headerNames.get(i) + "_shared_jni.h");
-            arguments.add("--unshared-header-name=" + headerNames.get(i) + "_jni.h");
+        for (JniZeroBindings.Binding binding : bindings) {
+            arguments.add("--input-file=" + binding.getJavaSource().getAbsolutePath());
+            arguments.add(
+                    "--shared-header-name="
+                            + binding.getHeaderBasename()
+                            + "_shared_jni.h");
+            arguments.add(
+                    "--unshared-header-name="
+                            + binding.getHeaderBasename()
+                            + "_jni.h");
         }
 
         execOperations.exec(

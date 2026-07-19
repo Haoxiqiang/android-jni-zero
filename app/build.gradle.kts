@@ -4,6 +4,8 @@ plugins {
 }
 
 val jniZeroDir = rootProject.layout.projectDirectory.dir("third_party/jni_zero").asFile
+val jniZeroBindingsFile =
+    rootProject.layout.projectDirectory.file("jni-zero-bindings.txt").asFile
 val jniZeroRevision =
     providers
         .fileContents(rootProject.layout.projectDirectory.file("third_party/jni_zero/REVISION"))
@@ -37,7 +39,7 @@ android {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
-                    "-DJNI_ZERO_DEMO_JAVA=${file("src/main/java/com/example/jnizero/JniZeroDemo.java").path}",
+                    "-DJNI_ZERO_BINDINGS_FILE=${jniZeroBindingsFile.path}",
                 )
                 cppFlags("-std=c++20")
             }
@@ -70,8 +72,4 @@ android {
         java.srcDir(jniZeroDir.resolve("java/src"))
         java.exclude("org/jni_zero/JniResetterRule.java")
     }
-}
-
-jniZero {
-    javaSources.from("src/main/java/com/example/jnizero/JniZeroDemo.java")
 }

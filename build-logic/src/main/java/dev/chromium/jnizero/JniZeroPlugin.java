@@ -22,6 +22,12 @@ public class JniZeroPlugin implements Plugin<Project> {
                                 .getLayout()
                                 .getProjectDirectory()
                                 .dir("third_party/jni_zero"));
+        extension.getBindingsFile()
+                .convention(
+                        project.getRootProject()
+                                .getLayout()
+                                .getProjectDirectory()
+                                .file("jni-zero-bindings.txt"));
         AtomicBoolean configured = new AtomicBoolean();
 
         for (String androidPluginId :
@@ -77,16 +83,27 @@ public class JniZeroPlugin implements Plugin<Project> {
                                                                                                                         .include(
                                                                                                                                 "*.py",
                                                                                                                                 "codegen/*.py"))));
+                                                task.getBindingsFile()
+                                                        .set(extension.getBindingsFile());
+                                                String bindingsContents =
+                                                        project.getProviders()
+                                                                .fileContents(
+                                                                        extension
+                                                                                .getBindingsFile())
+                                                                .getAsText()
+                                                                .get();
                                                 task.getJavaSources()
-                                                        .from(extension.getJavaSources());
+                                                        .from(
+                                                                JniZeroBindings.javaSourceFiles(
+                                                                        extension
+                                                                                .getBindingsFile()
+                                                                                .get()
+                                                                                .getAsFile(),
+                                                                        bindingsContents));
                                                 task.getPythonExecutable()
                                                         .set(extension.getPythonExecutable());
                                                 task.getIncludePathPrefix()
                                                         .set(extension.getIncludePathPrefix());
-                                                task.getAllowPrivateCalledByNatives()
-                                                        .set(
-                                                                extension
-                                                                        .getAllowPrivateCalledByNatives());
                                                 task.getJavaOutputDirectory()
                                                         .set(
                                                                 project.getLayout()

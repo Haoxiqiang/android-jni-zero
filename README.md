@@ -47,7 +47,9 @@ build-logic/
   src/main/java/dev/chromium/jnizero/
     JniZeroPlugin.java          AGP 插件入口
     JniZeroExtension.java       声明式配置
+    JniZeroBindings.java        binding 清单解析与校验
     GenerateJniZeroTask.java    每个 variant 的可缓存生成任务
+jni-zero-bindings.txt           Java/C++ binding 的唯一构建声明
 third_party/jni_zero/           固定 revision 的最小上游子集
   REVISION                      上游 Chromium commit
   README.md                     allowlist 与同步流程
@@ -75,19 +77,20 @@ jni_zero.py from-source --per-file-natives
 
 然后解开生成的 srcjar，并通过 `addGeneratedSourceDirectory()` 把目录接到对应 variant 的 Java 编译输入。没有使用 `afterEvaluate`，也没有猜测 AGP 内部任务名称。
 
-在模块中使用：
+插件默认读取仓库根目录的 `jni-zero-bindings.txt`。在模块中只需应用插件：
 
 ```kotlin
 plugins {
     id("com.android.application")
     id("dev.chromium.jni-zero")
 }
+```
 
+需要更换清单位置时才配置：
+
+```kotlin
 jniZero {
-    javaSources.from(
-        "src/main/java/com/example/Foo.java",
-        "src/main/java/com/example/Bar.java",
-    )
+    bindingsFile.set(rootProject.layout.projectDirectory.file("config/jni-bindings.txt"))
 }
 ```
 
@@ -105,23 +108,25 @@ app/build/generated/jniZero/debug/headers/
 app/build/generated/jniZero/debug/bindings.srcjar
 ```
 
-Gradle 任务生成的 header 用于检查生成结果。真正参与 native 编译的 header 由 CMake 的 `add_jni_zero_codegen()` 生成到 ABI 专属 `.cxx` 目录。
+Gradle 任务生成的 header 用于检查生成结果。真正参与 native 编译的 header 由 CMake 根据同一 binding 清单生成到 ABI 专属 `.cxx` 目录。
 
-这是有意的边界：AGP 的公共 native Variant API 目前不能把 task-backed Provider 接入 CMake 参数集合。让 AGP 管 Java 生成、让 CMake 管 native 生成，可以避免依赖不稳定的 AGP 内部任务。两边调用相同生成器、相同输入和相同参数，代价是一次很轻量的重复 Python 解析。
+这是有意的边界：AGP 的公共 native Variant API 目前不能把 task-backed Provider 接入 CMake 参数集合。让 AGP 管 Java 生成、让 CMake 管 native 生成，可以避免依赖不稳定的 AGP 内部任务。两边读取同一清单并调用相同生成器，代价是一次很轻量的重复 Python 解析。
+
+清单格式、字段约束与使用边界见 [binding 清单文档](docs/BINDINGS.md)。
 
 ## 新增一个 JNI 类
 
 1. 在 Java 类中声明 `@NativeMethods` 接口，调用 `<ClassName>Jni.get()`。
 2. 需要从 C++ 调用的 Java 方法加 `@CalledByNative`。
-3. 把 Java 文件加入 `jniZero.javaSources`。
-4. 在 CMake 中为同一 Java 文件调用 `add_jni_zero_codegen()`，并让 native target 依赖生成 target。
-5. C++ 最后包含 `<ClassName>_jni.h`，实现 `JNI_<ClassName>_<MethodName>`，并调用 `DEFINE_JNI(<ClassName>)`。
-6. 在第一次 JNI 调用前执行 `System.loadLibrary()`。
+3. 在 `jni-zero-bindings.txt` 增加一行，声明 Java source、header basename、现有 native target 和 private callback 策略。
+4. C++ 包含 `<ClassName>_jni.h`，实现 `JNI_<ClassName>_<MethodName>`，并调用 `DEFINE_JNI(<ClassName>)`。
+5. 在第一次 JNI 调用前执行 `System.loadLibrary()`。
 
 参考当前实现：
 
 - Java API：[JniZeroDemo.java](app/src/main/java/com/example/jnizero/JniZeroDemo.java)
 - C++ 实现：[native_bridge.cc](app/src/main/cpp/native_bridge.cc)
+- Binding 声明：[jni-zero-bindings.txt](jni-zero-bindings.txt)
 - CMake 集成：[CMakeLists.txt](app/src/main/cpp/CMakeLists.txt)
 - AGP 配置：[app/build.gradle.kts](app/build.gradle.kts)
 
@@ -160,7 +165,7 @@ JNI Zero 的 generator、Java API 与 C++ runtime 通过显式 allowlist 固定�
 
 生成器报告 private `@CalledByNative`
 
-插件默认传入 `--allow-private-called-by-natives`，与当前 Chromium `generate_jni` 默认一致。若关闭该选项，方法需要改为包可见或 public。
+把 binding 行的第四个字段设为 `true` 会传入 `--allow-private-called-by-natives`。设为 `false` 时，方法需要改为包可见或 public。当前批量生成要求清单中所有 binding 使用相同值。
 
 C++ 编译需要 C++20
 

@@ -62,6 +62,7 @@ third_party/jni_zero/
   java/                      本工程使用的 annotations/runtime
   *.h / *.cc                 最小 C++ runtime
 build-logic/                 仅供本仓库使用的 AGP 插件
+jni-zero-bindings.txt        Gradle/CMake 共享的业务 binding 清单
 app/                         业务调用与 C++ 实现
 ```
 
@@ -87,19 +88,18 @@ app/                         业务调用与 C++ 实现
 
 当前结果：生成器、Java API、C++ runtime、`LICENSE` 与 `REVISION` 已按 allowlist 内置；Gradle/CMake 已切换到仓库相对路径，普通构建不联网。已在现有工作区完成离线 Debug 四 ABI 构建，仍需用全新 checkout 完成最终独立环境验收。
 
-## 阶段 C：统一绑定声明
+## 阶段 C：统一绑定声明（已完成）
 
-当前 Java source 同时在 Gradle 与 CMake 中声明。为了让使用边界更清晰，增加一份仓库内部 binding 清单作为唯一入口，至少表达：
+仓库根目录的 `jni-zero-bindings.txt` 是业务 binding 的唯一构建声明，表达：
 
 - Java source。
 - 归属的 native target。
 - header basename。
-- namespace。
 - 是否允许 private `@CalledByNative`。
 
-Gradle task 与 CMake codegen 都从清单获取相同输入和 flags。清单只描述本工程需要的字段，不设计成通用 DSL。
+namespace 不在清单重复填写，由 Java package / `@JNINamespace` 直接定义。Gradle task 与 CMake codegen 都从清单获取相同输入和 flags；清单只描述本工程需要的字段，不设计成通用 DSL。
 
-验收标准：新增一个 JNI 类时，只增加 Java/C++ 业务实现和一条 binding 声明，不需要复制生成器参数。
+验收结果：现有 `JniZeroDemo` 已移除 Gradle/CMake 双重 source 声明。新增 JNI 类只增加 Java/C++ 业务实现和一条 binding 声明，不需要复制生成器参数。
 
 ## 阶段 D：迁移实际业务
 
