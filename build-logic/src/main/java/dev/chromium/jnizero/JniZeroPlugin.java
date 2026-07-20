@@ -22,7 +22,7 @@ import org.gradle.api.Project;
 import org.gradle.api.tasks.Sync;
 import org.gradle.api.tasks.TaskProvider;
 
-/** Discovers module-local JNI groups and wires deterministic JVM generation into AGP. */
+/** Discovers module-local JNI source sets and wires deterministic JVM generation into AGP. */
 public class JniZeroPlugin implements Plugin<Project> {
     @Override
     public void apply(Project project) {
@@ -31,8 +31,8 @@ public class JniZeroPlugin implements Plugin<Project> {
                 project.getRootProject().getLayout().getProjectDirectory().dir("third_party/jni_zero"));
         extension.getGoldenDirectory().convention(
                 project.getLayout().getProjectDirectory().dir("src/test/jniZeroGolden"));
-        JniZeroGroup main = extension.getGroups().maybeCreate("main");
-        main.getSourceRoots().from(project.getLayout().getProjectDirectory().dir("src/main/java"));
+        JniZeroSourceSet main = extension.getSourceSets().getByName("main");
+        main.getJavaSources().from(project.getLayout().getProjectDirectory().dir("src/main/java"));
 
         AtomicBoolean configured = new AtomicBoolean();
         for (String id : new String[] {"com.android.application", "com.android.library"}) {
@@ -62,30 +62,30 @@ public class JniZeroPlugin implements Plugin<Project> {
         TaskProvider<WriteJniZeroModuleMetadataTask> metadata = project.getTasks().register(
                 "writeJniZeroModuleMetadata", WriteJniZeroModuleMetadataTask.class, task -> {
                     task.setGroup("jni zero");
-                    task.setDescription("Writes module-level JNI Zero CMake target mappings and diagnostics.");
+                    task.setDescription("Writes module-level JNI Zero CMake library mappings and diagnostics.");
                     task.getProjectPath().set(project.getPath());
                     task.getCmakeManifest().set(project.getLayout().getBuildDirectory()
-                            .file("generated/jniZero/cmake/jni-zero-targets.cmake"));
+                            .file("generated/jniZero/cmake/jni-zero-libraries.cmake"));
                     task.getModuleReport().set(project.getLayout().getBuildDirectory()
                             .file("reports/jniZero/module.json"));
                 });
         TaskProvider<DefaultTask> lifecycle = project.getTasks().register("generateJniZero", DefaultTask.class, task -> {
             task.setGroup("jni zero");
-            task.setDescription("Generates all module-local JNI Zero groups and CMake metadata.");
+            task.setDescription("Generates all module-local JNI Zero source sets and CMake metadata.");
             task.dependsOn(runtime, metadata);
         });
 
-        Map<String, TaskProvider<GenerateJniZeroTask>> groupTasks = new LinkedHashMap<>();
-        extension.getGroups().all(group -> {
-            TaskProvider<GenerateJniZeroTask> generate = registerGroupTask(project, group);
-            groupTasks.put(group.getName(), generate);
+        Map<String, TaskProvider<GenerateJniZeroTask>> sourceSetTasks = new LinkedHashMap<>();
+        extension.getSourceSets().all(sourceSet -> {
+            TaskProvider<GenerateJniZeroTask> generate = registerSourceSetTask(project, sourceSet);
+            sourceSetTasks.put(sourceSet.getName(), generate);
             lifecycle.configure(task -> task.dependsOn(generate));
             metadata.configure(task -> task.getBindingReports().from(
                     generate.flatMap(GenerateJniZeroTask::getBindingReport)));
         });
 
-        String manifestArgument = "-DJNI_ZERO_TARGETS_FILE=" + project.getLayout().getBuildDirectory()
-                .file("generated/jniZero/cmake/jni-zero-targets.cmake").get().getAsFile().getAbsolutePath();
+        String manifestArgument = "-DJNI_ZERO_LIBRARIES_FILE=" + project.getLayout().getBuildDirectory()
+                .file("generated/jniZero/cmake/jni-zero-libraries.cmake").get().getAsFile().getAbsolutePath();
         DefaultConfig defaultConfig = (DefaultConfig) androidDsl.getDefaultConfig();
         defaultConfig.getExternalNativeBuild().getCmake().getArguments().add(manifestArgument);
         if (library) {
@@ -94,23 +94,23 @@ public class JniZeroPlugin implements Plugin<Project> {
         }
 
         components.finalizeDSl(ignored -> {
-            ValidatedGroups validated = validateGroups(project, extension);
-            for (JniZeroGroup group : extension.getGroups()) {
+            ValidatedSourceSets validated = validateSourceSets(project, extension);
+            for (JniZeroSourceSet sourceSet : extension.getSourceSets()) {
                 ((AndroidSourceSet) androidDsl.getSourceSets().getByName("main")).getJava()
-                        .srcDirs(group.getSourceRoots().getFiles().toArray());
+                        .srcDirs(sourceSet.getJavaSources().getFiles().toArray());
             }
             metadata.configure(task -> {
-                task.getRuntimeTarget().set(extension.getRuntimeTarget());
-                task.getGroupTargets().set(validated.targets());
-                task.getGroupSourceRoots().set(validated.sourceRoots());
+                task.getRuntimeLibrary().set(extension.getRuntimeLibrary());
+                task.getSourceSetLibraries().set(validated.libraries());
+                task.getSourceSetJavaSources().set(validated.javaSources());
             });
-            registerGoldenTasks(project, extension, groupTasks, runtime);
+            registerGoldenTasks(project, extension, sourceSetTasks, runtime);
         });
 
         Action<Variant> configureVariant = variant -> {
             SourceDirectories java = variant.getSources().getJava();
             if (java != null) {
-                for (TaskProvider<GenerateJniZeroTask> generate : groupTasks.values()) {
+                for (TaskProvider<GenerateJniZeroTask> generate : sourceSetTasks.values()) {
                     java.addGeneratedSourceDirectory(generate, GenerateJniZeroTask::getJavaOutputDirectory);
                 }
             }
@@ -132,19 +132,20 @@ public class JniZeroPlugin implements Plugin<Project> {
         components.onVariants(components.selector().all(), configureVariant);
     }
 
-    private TaskProvider<GenerateJniZeroTask> registerGroupTask(Project project, JniZeroGroup group) {
-        String taskName = "generate" + capitalize(group.getName()) + "JniZero";
+    private TaskProvider<GenerateJniZeroTask> registerSourceSetTask(
+            Project project, JniZeroSourceSet sourceSet) {
+        String taskName = "generate" + capitalize(sourceSet.getName()) + "JniZero";
         return project.getTasks().register(taskName, GenerateJniZeroTask.class, task -> {
             task.setGroup("jni zero");
-            task.setDescription("Generates JNI Zero bindings for group '" + group.getName() + "'.");
-            task.getJavaSources().from(group.getSourceRoots().getAsFileTree()
+            task.setDescription("Generates JNI Zero bindings for source set '" + sourceSet.getName() + "'.");
+            task.getJavaSources().from(sourceSet.getJavaSources().getAsFileTree()
                     .matching(patterns -> patterns.include("**/*.java")));
             task.getJavaOutputDirectory().set(project.getLayout().getBuildDirectory()
-                    .dir("generated/jniZero/groups/" + group.getName() + "/java"));
+                    .dir("generated/jniZero/sourceSets/" + sourceSet.getName() + "/java"));
             task.getHeaderOutputDirectory().set(project.getLayout().getBuildDirectory()
-                    .dir("generated/jniZero/groups/" + group.getName() + "/headers"));
+                    .dir("generated/jniZero/sourceSets/" + sourceSet.getName() + "/headers"));
             task.getBindingReport().set(project.getLayout().getBuildDirectory()
-                    .file("reports/jniZero/groups/" + group.getName() + ".json"));
+                    .file("reports/jniZero/sourceSets/" + sourceSet.getName() + ".json"));
         });
     }
 
@@ -183,40 +184,41 @@ public class JniZeroPlugin implements Plugin<Project> {
                 });
     }
 
-    private ValidatedGroups validateGroups(Project project, JniZeroExtension extension) {
-        if (!extension.getRuntimeTarget().isPresent()) {
-            throw new GradleException("jniZero.runtimeTarget must name the CMake target that compiles JNI Zero runtime in "
-                    + project.getPath());
-        }
-        Map<String, String> targets = new LinkedHashMap<>();
-        Map<String, String> sourceRoots = new LinkedHashMap<>();
-        List<JniZeroGroupValidator.Group> groups = new ArrayList<>();
-        for (JniZeroGroup group : extension.getGroups()) {
-            if (!group.getNativeTarget().isPresent()) {
-                throw new GradleException("jniZero.groups." + group.getName()
-                        + ".nativeTarget is required in " + project.getPath());
+    private ValidatedSourceSets validateSourceSets(Project project, JniZeroExtension extension) {
+        Map<String, String> libraries = new LinkedHashMap<>();
+        Map<String, String> javaSources = new LinkedHashMap<>();
+        List<JniZeroSourceSetValidator.SourceSet> sourceSets = new ArrayList<>();
+        for (JniZeroSourceSet sourceSet : extension.getSourceSets()) {
+            if (!sourceSet.getNativeLibrary().isPresent()) {
+                String usage = "main".equals(sourceSet.getName())
+                        ? "jniZero.nativeLibrary(\"<cmake-library>\")"
+                        : "jniZero.sourceSet(\"" + sourceSet.getName()
+                                + "\") { nativeLibrary(\"<cmake-library>\") }";
+                throw new GradleException(usage + " is required in " + project.getPath());
             }
-            String target = group.getNativeTarget().get();
-            targets.put(group.getName(), target);
-            List<String> groupRoots = new ArrayList<>();
+            String library = sourceSet.getNativeLibrary().get();
+            libraries.put(sourceSet.getName(), library);
+            List<String> sourcePaths = new ArrayList<>();
             List<Path> validationRoots = new ArrayList<>();
-            for (File sourceRoot : group.getSourceRoots().getFiles()) {
-                Path root = sourceRoot.toPath().toAbsolutePath().normalize();
+            for (File javaSource : sourceSet.getJavaSources().getFiles()) {
+                Path root = javaSource.toPath().toAbsolutePath().normalize();
                 validationRoots.add(root);
-                groupRoots.add(project.relativePath(sourceRoot).replace(File.separatorChar, '/'));
+                sourcePaths.add(project.relativePath(javaSource).replace(File.separatorChar, '/'));
             }
-            groupRoots.sort(String::compareTo);
-            sourceRoots.put(group.getName(), String.join("\n", groupRoots));
-            groups.add(new JniZeroGroupValidator.Group(group.getName(), target, validationRoots));
+            sourcePaths.sort(String::compareTo);
+            javaSources.put(sourceSet.getName(), String.join("\n", sourcePaths));
+            sourceSets.add(new JniZeroSourceSetValidator.SourceSet(
+                    sourceSet.getName(), library, validationRoots));
         }
-        JniZeroGroupValidator.validate(project.getPath(), extension.getRuntimeTarget().get(), groups);
-        return new ValidatedGroups(targets, sourceRoots);
+        JniZeroSourceSetValidator.validate(
+                project.getPath(), extension.getRuntimeLibrary().get(), sourceSets);
+        return new ValidatedSourceSets(libraries, javaSources);
     }
 
     private void registerGoldenTasks(
             Project project,
             JniZeroExtension extension,
-            Map<String, TaskProvider<GenerateJniZeroTask>> groupTasks,
+            Map<String, TaskProvider<GenerateJniZeroTask>> sourceSetTasks,
             TaskProvider<GenerateJniZeroTask> runtime) {
         TaskProvider<DefaultTask> verify = project.getTasks().register(
                 "verifyJniZeroGolden", DefaultTask.class, task -> {
@@ -227,10 +229,10 @@ public class JniZeroPlugin implements Plugin<Project> {
             task.setGroup("jni zero");
             task.into(extension.getGoldenDirectory());
         });
-        for (Map.Entry<String, TaskProvider<GenerateJniZeroTask>> entry : groupTasks.entrySet()) {
+        for (Map.Entry<String, TaskProvider<GenerateJniZeroTask>> entry : sourceSetTasks.entrySet()) {
             String name = entry.getKey();
             TaskProvider<GenerateJniZeroTask> generate = entry.getValue();
-            TaskProvider<VerifyJniZeroGoldenTask> groupVerify = project.getTasks().register(
+            TaskProvider<VerifyJniZeroGoldenTask> sourceSetVerify = project.getTasks().register(
                     "verify" + capitalize(name) + "JniZeroGolden",
                     VerifyJniZeroGoldenTask.class,
                     task -> {
@@ -243,7 +245,7 @@ public class JniZeroPlugin implements Plugin<Project> {
                         task.getVerificationMarker().set(project.getLayout().getBuildDirectory()
                                 .file("reports/jniZero/golden/" + name + ".verified.txt"));
                     });
-            verify.configure(task -> task.dependsOn(groupVerify));
+            verify.configure(task -> task.dependsOn(sourceSetVerify));
             update.configure(task -> {
                 task.dependsOn(generate);
                 task.from(generate.flatMap(GenerateJniZeroTask::getJavaOutputDirectory),
@@ -279,5 +281,5 @@ public class JniZeroPlugin implements Plugin<Project> {
         return Character.toUpperCase(value.charAt(0)) + value.substring(1);
     }
 
-    private record ValidatedGroups(Map<String, String> targets, Map<String, String> sourceRoots) {}
+    private record ValidatedSourceSets(Map<String, String> libraries, Map<String, String> javaSources) {}
 }

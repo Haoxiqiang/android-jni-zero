@@ -71,17 +71,17 @@ per-file 模式绕过全局阶段，优点是构建集成简单；代价是每�
 
 | Chromium GN | 当前 AGP / CMake 映射 |
 | --- | --- |
-| `generate_jni()` action | 每个 module/group 一个 cacheable `GenerateJniZeroTask` |
+| `generate_jni()` action | 每个 module/source set 一个 cacheable `GenerateJniZeroTask` |
 | `srcjar_deps` | `variant.sources.java.addGeneratedSourceDirectory()` |
-| native target 对生成 action 的依赖 | variant pre-build lifecycle + 生成的 CMake target manifest |
+| native library 对生成 action 的依赖 | variant pre-build lifecycle + 生成的 CMake library manifest |
 | `jni_zero_java` | 仓库内 `:jni-zero-api` module |
 | `component("jni_zero")` | 每个 Android module 的 CMake runtime static library |
 | `shared_library_with_jni()` | AGP externalNativeBuild + CMake shared library |
 | `generate_jni_registration()` | 不移植；本工程固定使用 per-file natives |
-| GN metadata 传播 Java/native 闭包 | 不移植；module group 显式映射 source root 与 native target |
+| GN metadata 传播 Java/native 闭包 | 不移植；module source set 映射 Java sources 与 native library |
 
-GN 可以把 action output 同时接到 Java 和 native target，并通过 metadata 递归收集依赖。
-当前实现通过 AGP 公共 Sources API 注册生成的 Java，通过公共 CMake arguments 注入 target
+GN 可以把 action output 同时接到 Java 和 native library，并通过 metadata 递归收集依赖。
+当前实现通过 AGP 公共 Sources API 注册生成的 Java，通过公共 CMake arguments 注入 library
 manifest。AGP 8.13.2 尚无 task-backed native include API，因此唯一的
 `pre<Variant>Build` task-name adapter 被隔离在插件中，确保直接 CMake task 不会抢跑生成。
 CMake 本身不启动 codegen，只在所有 mapped target 声明后包含 manifest。

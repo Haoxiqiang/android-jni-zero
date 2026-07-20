@@ -87,10 +87,7 @@ android {
 }
 
 jniZero {
-    runtimeTarget.set("jni_zero_runtime")
-    groups.named("main") {
-        nativeTarget.set("jni_zero_demo")
-    }
+    nativeLibrary("jni_zero_demo")
     compileTestSourceDirectory.set(
         rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"),
     )

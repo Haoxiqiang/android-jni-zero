@@ -10,9 +10,9 @@ library 加载、对象所有权和销毁路径，不能把本清单当成通用
 | Java → C++ | `Natives.greet(String)` | `JNI_JniZeroDemo_Greet` | Java 持有输入 `String`；boundary 创建只在本次调用有效的 borrowed `JavaRef<jstring>`。返回值是 callback 创建的 local ref，经生成 glue `ReleaseLocal()` 交回 ART。 |
 | Java → C++ | `Natives.add(int, int)` | `JNI_JniZeroDemo_Add` | 两个参数和返回值均为值类型，没有对象所有权或销毁动作。 |
 | C++ → Java | `decorateInJava(String)` | `Java_JniZeroDemo_decorateInJava` | C++ 借用 `name` local ref；生成 accessor 返回 `ScopedJavaLocalRef<jstring>`，离开 native frame 前转交给 Java。 |
-| Java → alpha C++ | `AlphaBridge.multiply/label` | `jni_zero_alpha` | Alpha Android library 独立拥有 API、header、target 和 `.so`；`label` callback 返回 local ref。 |
-| Java → beta core C++ | `BetaCoreBridge.subtract` | `jni_zero_beta_core` | Beta main group 只向 core target 暴露自己的 header。 |
-| Java → beta media C++ | `BetaMediaBridge.scale` | `jni_zero_beta_media` | Beta media source root 属于独立 group，只向 media target 暴露自己的 header。 |
+| Java → alpha C++ | `AlphaBridge.multiply/label` | `jni_zero_alpha` | Alpha Android library 独立拥有 API、header、native library 和 `.so`；`label` callback 返回 local ref。 |
+| Java → beta core C++ | `BetaCoreBridge.subtract` | `jni_zero_beta_core` | Beta main source set 只向 core library 暴露自己的 header。 |
+| Java → beta media C++ | `BetaMediaBridge.scale` | `jni_zero_beta_media` | Beta media source set 只向 media library 暴露自己的 header。 |
 
 边界定义位于：
 

@@ -18,14 +18,14 @@ gradlePlugin {
     }
 }
 
-val jniZeroGroupContractTest by tasks.registering(JavaExec::class) {
+val jniZeroSourceSetContractTest by tasks.registering(JavaExec::class) {
     group = "verification"
-    description = "Runs module/source-group/native-target ownership contract tests."
+    description = "Runs Java-source-set/native-library ownership contract tests."
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("dev.chromium.jnizero.JniZeroGroupValidatorSelfTest")
+    mainClass.set("dev.chromium.jnizero.JniZeroSourceSetValidatorSelfTest")
     dependsOn(tasks.testClasses)
 }
 
 tasks.check {
-    dependsOn(jniZeroGroupContractTest)
+    dependsOn(jniZeroSourceSetContractTest)
 }

@@ -41,8 +41,5 @@ dependencies {
 }
 
 jniZero {
-    runtimeTarget.set("jni_zero_alpha_runtime")
-    groups.named("main") {
-        nativeTarget.set("jni_zero_alpha")
-    }
+    nativeLibrary("jni_zero_alpha")
 }

@@ -3,7 +3,7 @@ package dev.chromium.jnizero.beta;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
-/** Additional source-root JNI boundary mapped to a different native target. */
+/** JNI boundary from an additional Java source set, implemented by its own native library. */
 @JNINamespace("jni_zero_beta_media")
 public final class BetaMediaBridge {
     static {

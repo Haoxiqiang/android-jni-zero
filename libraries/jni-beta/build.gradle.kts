@@ -41,12 +41,9 @@ dependencies {
 }
 
 jniZero {
-    runtimeTarget.set("jni_zero_beta_runtime")
-    groups.named("main") {
-        nativeTarget.set("jni_zero_beta_core")
-    }
-    groups.register("media") {
-        sourceRoots.from(layout.projectDirectory.dir("src/mediaJni/java"))
-        nativeTarget.set("jni_zero_beta_media")
+    nativeLibrary("jni_zero_beta_core")
+    sourceSet("media") {
+        javaSources("src/mediaJni/java")
+        nativeLibrary("jni_zero_beta_media")
     }
 }

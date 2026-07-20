@@ -61,10 +61,10 @@ dependency-free JVM tests 还覆盖：
 
 多模块集成矩阵还覆盖：
 
-- `jni-alpha` Android library 的单 main group/native target。
-- `jni-beta` Android library 的 main/media 两个 source roots 和两个 native targets。
+- `jni-alpha` Android library 的单 main source set/native library。
+- `jni-beta` Android library 的 main/media 两个 source sets 和两个 native libraries。
 - 每个 module 独立生成 Java、headers、runtime header、report 和 golden。
-- 生成 CMake manifest 对 target 存在性进行检查，并只挂接所属 group headers。
+- 生成 CMake manifest 对 library 存在性进行检查，并只挂接所属 source-set headers。
 - Library AAR consumer ProGuard rules 保留 `@CalledByNative` callback。
 - Debug/Release 四 ABI APK 都打包 alpha、beta-core、beta-media 三个 `.so`；arm64 设备测试
   实际加载并调用这三个 library。
