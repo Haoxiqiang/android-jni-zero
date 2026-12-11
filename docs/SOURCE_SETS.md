@@ -16,22 +16,14 @@ jniZero {
 `feature_jni` 必须与 CMake 中的 target 同名：
 
 ```cmake
-add_library(jni_zero_runtime STATIC ...)
 add_library(feature_jni SHARED feature_bridge.cc)
-target_link_libraries(feature_jni PRIVATE jni_zero_runtime)
 
 # 放在相关 add_library() 之后
 include("${JNI_ZERO_LIBRARIES_FILE}")
 ```
 
-runtime target 默认名为 `jni_zero_runtime`。名称不同时显式覆盖：
-
-```kotlin
-jniZero {
-    nativeLibrary("feature_jni")
-    runtimeLibrary("feature_runtime")
-}
-```
+模块声明 `implementation(project(":jni-zero-runtime"))` 并启用 `android.buildFeatures.prefab`。
+manifest 给各业务 target 添加共享 runtime 链接依赖。
 
 ## 额外目录或 target
 
@@ -71,7 +63,8 @@ sourceSet("media") {
 - 不同 source set 不能生成同名 header。
 
 插件生成的 CMake manifest 会检查 target 是否存在，并添加对应 include directory。
-业务 target 之间的链接关系、`.so` 加载顺序和 `JNI_OnLoad()` 仍由模块维护。
+每个业务桥接类在加载自己的 `.so` 前调用 `JniZeroRuntime.ensureLoaded()`。
+业务 target 之间的链接关系和业务 JNI 初始化仍由模块维护。
 
 ## 任务和输出
 
@@ -80,7 +73,6 @@ sourceSet("media") {
 ```text
 generateMainJniZero
 generateMediaJniZero
-generateJniZeroRuntime
 writeJniZeroModuleMetadata
 generateJniZero
 ```
@@ -100,4 +92,5 @@ Golden 也由各模块独立维护：
 ```
 
 本仓库的 `jni-alpha` 展示单 source set，`jni-beta` 展示 `main`/`media` 两个 source set。
+共享 runtime 的生成入口是 `:jni-zero-api:generateJniZeroRuntime`，它提供单份 proxy 和 C++ 私有头。
 Android library 会自动携带 JNI Zero consumer ProGuard rules。

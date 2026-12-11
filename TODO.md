@@ -2,7 +2,8 @@
 
 只在出现实际调用方后扩展支持范围：
 
-- 复杂类型：按类型增加 converter 和双向测试。
+- 复杂类型：按实际调用方扩展对象数组和集合转换。
+- 安全指针：按实际调用方扩展跨 source set 的类型目录。
 - variant 专属 JNI：支持 flavor/build type 的 source set 选择。
 - native mock：实现并验证 `setInstanceForTesting()`。
 - system Java class：只为实际使用的类生成 header。

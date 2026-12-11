@@ -19,15 +19,14 @@ Java sources
   -> Java proxy / C++ headers / JSON report
 ```
 
-生成的 Java 目录通过 AGP Sources API 注册。插件同时生成 CMake manifest，把每个 JNI
-source set 的 header 目录挂到对应 target，并把 `JniInit_jni.h` 挂到 runtime target。
-CMake 只消费生成结果，不扫描 Java，也不运行生成器。
+生成的 Java 目录通过 AGP Sources API 注册。插件生成 CMake manifest，把每个 JNI source set
+的 header 目录挂到对应 target，并添加共享 runtime 的 Prefab 依赖。`:jni-zero-api` 单独生成
+runtime proxy 和 C++ 私有头，`:jni-zero-runtime` 使用同一份私有头构建共享库。
 
 `generateJniZero` 是模块级入口。主要输出为：
 
 ```text
 build/generated/jniZero/sourceSets/<name>/{java,headers}/
-build/generated/jniZero/runtime/headers/
 build/generated/jniZero/cmake/jni-zero-libraries.cmake
 build/reports/jniZero/
 ```
@@ -51,12 +50,13 @@ source set 映射到一个 CMake target；不同 source set 的 header 不会互
 
 ## 运行时边界
 
-每个示例 `.so` 在 Java static initializer 中通过 `System.loadLibrary()` 加载，并在
-`JNI_OnLoad()` 中调用 `jni_zero::InitVM(vm)`。当前各 native library 不共享业务状态。
+每个示例在 Java static initializer 中先调用 `JniZeroRuntime.ensureLoaded()`，再加载业务 `.so`。
+共享 runtime 的 `JNI_OnLoad` 初始化 VM、应用 ClassLoader 和 runtime JNI 入口。类查找用点分
+binary name，JNI descriptor 仍用斜线和 `$`。已缓存的类与方法 ID 继续绑定到首次查找的类。
 
-生成的 reference 参数只在调用期间借用，reference 返回值使用
-`ScopedJavaLocalRef`。示例没有保存 global ref、native pointer 或跨调用对象，因此也没有
-额外销毁协议。以后若引入这些对象，需要先明确 owner 和释放入口。
+生成的 Java reference 参数在调用期间借用，返回值使用 `ScopedJavaLocalRef`。安全指针的
+Java 句柄会检查失效状态。C++→Java 的 `JniPtr` 短借用在回调结束时失效。`JniUniquePtr.destroy()`
+调用创建端的 deleter，`JniRawPtr.release()` 只释放借用。C++ owner 必须覆盖长借用的使用期。
 
 生成的 `DEFINE_JNI(...)` 使用 C++20 `requires` 检查实现是否存在、签名是否匹配。
 R8 所需 keep rules 来自 vendored `proguard.flags`；Android library 会把它注册为
@@ -66,9 +66,9 @@ consumer ProGuard rules。
 
 - 插件当前只接受 AGP `8.13.2`。AGP 没有公开的 task-backed native include API，因此
   插件在一处接入 `pre<Variant>Build`，避免 CMake task 抢跑。
-- parser 只使用 JDK 17 AST，不做完整 classpath 类型分析；支持类型采用白名单。
+- parser 使用 JDK 17 AST 和当前 source set 的 token 索引。普通 JNI 类型采用白名单。
 - 一个类只允许一个 nested `@NativeMethods` interface。
-- `@CalledByNative` 只支持 static 方法；native 和 callback 方法都不能重载。
+- native 和 callback 方法都不能重载。
 - header 名来自 Java 顶层类名，同一 source set 内必须唯一。
 
 ## 上游代码

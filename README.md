@@ -2,9 +2,8 @@
 
 面向 Android/Gradle 的轻量 JNI Zero 生成方案。
 
-本工程沿用 Chromium JNI Zero 的注解、C++ 调用约定和 runtime，但把 Python 生成链路
-替换为 Java 17 Gradle 插件。它适合仓库内的 application/library 模块复用，目前不作为
-通用 Maven 插件发布。
+本工程基于 Chromium 156 的 JNI Zero runtime 和注解，使用 Java 17 Gradle 插件生成绑定。
+Android application 和 library 通过仓库内 Prefab 依赖共享 `libjni_zero_runtime.so`。
 
 接入一个模块后，新增 JNI 类通常只改两个地方：
 
@@ -31,8 +30,8 @@ Gradle 或 CMake。
 ./gradlew :app:assembleDebug
 ```
 
-APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。示例覆盖双向调用、全部支持类型，
-以及 application 与多个 Android library 各自加载 `.so`。
+APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。示例覆盖双向调用、安全指针及类型转换，
+并演示多个 Android 模块各自加载业务 `.so`。
 
 ## 接入一个模块
 
@@ -48,7 +47,11 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":jni-zero-api"))
+    implementation(project(":jni-zero-runtime"))
+}
+
+android {
+    buildFeatures.prefab = true
 }
 
 jniZero {
@@ -56,14 +59,13 @@ jniZero {
 }
 ```
 
-`nativeLibrary` 是实现该模块 JNI 方法的 CMake target。Android library 通常使用
-`compileOnly(project(":jni-zero-api"))`，避免多个 AAR 重复打包注解类。
+`nativeLibrary` 是实现该模块 JNI 方法的 CMake target。`:jni-zero-runtime` 传递提供 Java API，
+最终 APK 每个 ABI 打包一份共享 runtime。
 
 模块的常规 Android/NDK 配置还需要：
 
 - 使用 Java 17 和 C++20；
-- 把 `third_party/jni_zero` 作为 `JNI_ZERO_ROOT` 传给 CMake；
-- 配置 `externalNativeBuild`。
+- 配置 `externalNativeBuild`，业务 target 与 runtime 使用同一 NDK 和共享 C++ runtime。
 
 仓库内可复制的配置见
 [`libraries/jni-alpha/build.gradle.kts`](libraries/jni-alpha/build.gradle.kts)。
@@ -75,11 +77,13 @@ package com.example.feature;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniZeroRuntime;
 import org.jni_zero.NativeMethods;
 
 @JNINamespace("feature")
 public final class FeatureBridge {
     static {
+        JniZeroRuntime.ensureLoaded();
         System.loadLibrary("feature_jni");
     }
 
@@ -131,32 +135,23 @@ static jni_zero::ScopedJavaLocalRef<jstring> JNI_FeatureBridge_Greet(
 }  // namespace feature
 
 DEFINE_JNI(FeatureBridge)
-
-extern "C" __attribute__((visibility("default"))) jint JNI_OnLoad(
-    JavaVM* vm,
-    void*) {
-  jni_zero::InitVM(vm);
-  return JNI_VERSION_1_6;
-}
 ```
 
 `DEFINE_JNI(FeatureBridge)` 会把生成的 JNI boundary 展开，并在编译期检查上面的实现。
 
 ### 4. 连接 CMake target
 
-模块需要一个 `jni_zero_runtime` target。业务 target 在链接 runtime 后，包含插件生成的
-manifest：
+在所有业务 target 都定义后包含插件生成的 manifest。它链接共享 runtime 并设置生成头目录。
 
 ```cmake
 add_library(feature_jni SHARED feature_bridge.cc)
-target_link_libraries(feature_jni PRIVATE jni_zero_runtime)
 
 # 必须放在相关 add_library() 之后
 include("${JNI_ZERO_LIBRARIES_FILE}")
 ```
 
-runtime sources、include directory 和 Android log library 的完整配置见
-[`app/src/main/cpp/CMakeLists.txt`](app/src/main/cpp/CMakeLists.txt)。
+从 148 迁移时，删除业务 CMake 中的静态 runtime target 及原有 `jniZero.runtimeLibrary(...)` 配置，
+改为上一节的 Prefab 依赖。由共享 runtime 的 `JNI_OnLoad` 调用 `InitVM`。
 
 ### 5. 构建
 
@@ -193,15 +188,22 @@ jniZero {
 当前支持：
 
 - nested `@NativeMethods` interface；
-- static `@CalledByNative`；
+- `@CalledByNative` 静态方法、实例方法和构造器，以及 `@CalledByNativeUnchecked`；
 - `@JNINamespace`；
-- primitive、`String`、`Object` 和 `Object[]`；
+- primitive、八种一维 primitive 数组、`String`、`Object` 和 `Object[]`；
+- `@JniType` 标量转换、`String`/`Object` C++ 自定义 converter 和 primitive 数组 `std::vector<T>` 转换；
+- 安全指针 `JniPtr<T>`、`JniUniquePtr<T>` 和 `JniRawPtr<T>`；
 - Java → C++ 与 C++ → Java；
 - 多 Android module、模块内多 source set/native library。
 
 一个类只能有一个 `@NativeMethods` interface，native 和 callback 方法不能重载。
-instance callback、primitive array、任意业务对象转换、variant 专属 JNI 和 JAR/AAR
-扫描尚不支持。错误会在生成阶段指出源码路径、行和列。
+安全指针的 `JniTypeToken` 声明和用法放在同一 JNI source set，绑定到具体 C++ 类型。
+短借用回调结束后失效，独占句柄由 Java 调用 `destroy()`，长借用由 Java 调用 `release()`，其 C++ owner
+必须保持对象存活。独立 runtime 默认没有 Chromium 的 BackupRefPtr hook。指针访问与销毁由调用方串行化。
+示例见 [`JniZeroExtensions.java`](app/src/main/java/com/example/jnizero/JniZeroExtensions.java)。
+
+跨 source set 的 token、任意类型对象数组转换、variant 专属 JNI 和 JAR/AAR 扫描尚不支持。
+声明错误会在生成阶段指出源码路径、行和列。
 
 本工程选择 per-file natives，不实现 Chromium 的全程序 registration、`GEN_JNI`、短名
 和 multiplexing。这样牺牲一部分极限体积优化，换取更简单的 Gradle/CMake 接入。
