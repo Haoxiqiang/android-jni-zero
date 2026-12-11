@@ -10,7 +10,7 @@
 
 inline jclass com_example_jnizero_JniZeroDemo_clazz(JNIEnv* env) {
   static std::atomic<jclass> cached_class;
-  return jni_zero::internal::LazyGetClass(env, "com/example/jnizero/JniZeroDemo", &cached_class);
+  return jni_zero::internal::LazyGetClass(env, "com.example.jnizero.JniZeroDemo", &cached_class);
 }
 
 namespace jni_zero_demo {

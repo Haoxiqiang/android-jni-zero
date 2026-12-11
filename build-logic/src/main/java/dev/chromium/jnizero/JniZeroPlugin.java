@@ -57,7 +57,6 @@ public class JniZeroPlugin implements Plugin<Project> {
         }
 
         CommonExtension androidDsl = project.getExtensions().getByType(CommonExtension.class);
-        TaskProvider<GenerateJniZeroTask> runtime = registerRuntimeTask(project, extension);
         TaskProvider<GenerateJniZeroTask> compileFixtures = registerCompileFixtures(project, extension);
         TaskProvider<WriteJniZeroModuleMetadataTask> metadata = project.getTasks().register(
                 "writeJniZeroModuleMetadata", WriteJniZeroModuleMetadataTask.class, task -> {
@@ -72,7 +71,7 @@ public class JniZeroPlugin implements Plugin<Project> {
         TaskProvider<DefaultTask> lifecycle = project.getTasks().register("generateJniZero", DefaultTask.class, task -> {
             task.setGroup("jni zero");
             task.setDescription("Generates all module-local JNI Zero source sets and CMake metadata.");
-            task.dependsOn(runtime, metadata);
+            task.dependsOn(metadata);
         });
 
         Map<String, TaskProvider<GenerateJniZeroTask>> sourceSetTasks = new LinkedHashMap<>();
@@ -100,11 +99,10 @@ public class JniZeroPlugin implements Plugin<Project> {
                         .srcDirs(sourceSet.getJavaSources().getFiles().toArray());
             }
             metadata.configure(task -> {
-                task.getRuntimeLibrary().set(extension.getRuntimeLibrary());
                 task.getSourceSetLibraries().set(validated.libraries());
                 task.getSourceSetJavaSources().set(validated.javaSources());
             });
-            registerGoldenTasks(project, extension, sourceSetTasks, runtime);
+            registerGoldenTasks(project, extension, sourceSetTasks);
         });
 
         Action<Variant> configureVariant = variant -> {
@@ -146,22 +144,6 @@ public class JniZeroPlugin implements Plugin<Project> {
                     .dir("generated/jniZero/sourceSets/" + sourceSet.getName() + "/headers"));
             task.getBindingReport().set(project.getLayout().getBuildDirectory()
                     .file("reports/jniZero/sourceSets/" + sourceSet.getName() + ".json"));
-        });
-    }
-
-    private TaskProvider<GenerateJniZeroTask> registerRuntimeTask(
-            Project project, JniZeroExtension extension) {
-        return project.getTasks().register("generateJniZeroRuntime", GenerateJniZeroTask.class, task -> {
-            task.setGroup("jni zero");
-            task.setDescription("Generates the module-local JniInit runtime header.");
-            task.getJavaSources().from(extension.getJniZeroDirectory()
-                    .file("java/src/org/jni_zero/JniInit.java"));
-            task.getJavaOutputDirectory().set(project.getLayout().getBuildDirectory()
-                    .dir("generated/jniZero/runtime/java"));
-            task.getHeaderOutputDirectory().set(project.getLayout().getBuildDirectory()
-                    .dir("generated/jniZero/runtime/headers"));
-            task.getBindingReport().set(project.getLayout().getBuildDirectory()
-                    .file("reports/jniZero/runtime.json"));
         });
     }
 
@@ -210,20 +192,19 @@ public class JniZeroPlugin implements Plugin<Project> {
             sourceSets.add(new JniZeroSourceSetValidator.SourceSet(
                     sourceSet.getName(), library, validationRoots));
         }
-        JniZeroSourceSetValidator.validate(
-                project.getPath(), extension.getRuntimeLibrary().get(), sourceSets);
+        JniZeroSourceSetValidator.validate(project.getPath(), sourceSets);
         return new ValidatedSourceSets(libraries, javaSources);
     }
 
     private void registerGoldenTasks(
             Project project,
             JniZeroExtension extension,
-            Map<String, TaskProvider<GenerateJniZeroTask>> sourceSetTasks,
-            TaskProvider<GenerateJniZeroTask> runtime) {
+            Map<String, TaskProvider<GenerateJniZeroTask>> sourceSetTasks) {
         TaskProvider<DefaultTask> verify = project.getTasks().register(
                 "verifyJniZeroGolden", DefaultTask.class, task -> {
                     task.setGroup("verification");
                     task.setDescription("Verifies all module-local JNI Zero golden outputs.");
+                    task.dependsOn(":jni-zero-api:verifyJniZeroRuntimeGolden");
                 });
         TaskProvider<Sync> update = project.getTasks().register("updateJniZeroGolden", Sync.class, task -> {
             task.setGroup("jni zero");
@@ -254,26 +235,6 @@ public class JniZeroPlugin implements Plugin<Project> {
                         spec -> spec.into(name + "/headers"));
             });
         }
-        TaskProvider<VerifyJniZeroGoldenTask> runtimeVerify = project.getTasks().register(
-                "verifyJniZeroRuntimeGolden", VerifyJniZeroGoldenTask.class,
-                task -> {
-                    task.setGroup("verification");
-                    task.getActualJavaDirectory().set(
-                            runtime.flatMap(GenerateJniZeroTask::getJavaOutputDirectory));
-                    task.getActualHeaderDirectories().from(
-                            runtime.flatMap(GenerateJniZeroTask::getHeaderOutputDirectory));
-                    task.getGoldenDirectory().set(extension.getGoldenDirectory().dir("runtime"));
-                    task.getVerificationMarker().set(project.getLayout().getBuildDirectory()
-                            .file("reports/jniZero/golden/runtime.verified.txt"));
-                });
-        verify.configure(task -> task.dependsOn(runtimeVerify));
-        update.configure(task -> {
-            task.dependsOn(runtime);
-            task.from(runtime.flatMap(GenerateJniZeroTask::getJavaOutputDirectory),
-                    spec -> spec.into("runtime/java"));
-            task.from(runtime.flatMap(GenerateJniZeroTask::getHeaderOutputDirectory),
-                    spec -> spec.into("runtime/headers"));
-        });
         project.getTasks().named("check").configure(task -> task.dependsOn(verify));
     }
 

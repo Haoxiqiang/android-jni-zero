@@ -7,7 +7,7 @@
 #include <jni.h>
 #include "third_party/jni_zero/jni_zero_internal.h"
 #include "${className}_shared_jni.h"
-
+${conversionIncludes}
 inline jclass ${classAccessor}(JNIEnv* env) {
   static std::atomic<jclass> cached_class;
   return jni_zero::internal::LazyGetClass(env, "${javaClassPath}", &cached_class);

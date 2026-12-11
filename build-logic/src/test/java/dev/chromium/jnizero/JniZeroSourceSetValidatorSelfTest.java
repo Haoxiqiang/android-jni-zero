@@ -10,7 +10,6 @@ public final class JniZeroSourceSetValidatorSelfTest {
     public static void main(String[] args) {
         JniZeroSourceSetValidator.validate(
                 ":valid",
-                "runtime",
                 List.of(
                         new JniZeroSourceSetValidator.SourceSet(
                                 "main", "core", List.of(Path.of("src/main/java"))),
@@ -20,19 +19,19 @@ public final class JniZeroSourceSetValidatorSelfTest {
                 ":valid", Map.of("main", List.of("Core_jni.h"), "media", List.of("Media_jni.h")));
 
         expectFailure(
-                () -> JniZeroSourceSetValidator.validate(":bad", "bad target", List.of()),
-                "runtimeLibrary has invalid CMake library name");
+                () -> JniZeroSourceSetValidator.validate(
+                        ":bad", List.of(new JniZeroSourceSetValidator.SourceSet(
+                                "main", "bad target", List.of(Path.of("src/main/java"))))),
+                "nativeLibrary has invalid CMake library name");
         expectFailure(
                 () -> JniZeroSourceSetValidator.validate(
                         ":bad",
-                        "runtime",
                         List.of(new JniZeroSourceSetValidator.SourceSet(
                                 "1invalid", "core", List.of(Path.of("src/main/java"))))),
                 "Invalid JNI Zero source set name");
         expectFailure(
                 () -> JniZeroSourceSetValidator.validate(
                         ":bad",
-                        "runtime",
                         List.of(
                                 new JniZeroSourceSetValidator.SourceSet(
                                         "main", "same", List.of(Path.of("src/main/java"))),
@@ -42,7 +41,6 @@ public final class JniZeroSourceSetValidatorSelfTest {
         expectFailure(
                 () -> JniZeroSourceSetValidator.validate(
                         ":bad",
-                        "runtime",
                         List.of(
                                 new JniZeroSourceSetValidator.SourceSet(
                                         "main", "core", List.of(Path.of("src"))),

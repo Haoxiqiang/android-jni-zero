@@ -2,12 +2,14 @@ package dev.chromium.jnizero.alpha;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniZeroRuntime;
 import org.jni_zero.NativeMethods;
 
 /** JNI boundary owned entirely by the alpha Android library. */
 @JNINamespace("jni_zero_alpha")
 public final class AlphaBridge {
     static {
+        JniZeroRuntime.ensureLoaded();
         System.loadLibrary("jni_zero_alpha");
     }
 

@@ -1,6 +1,7 @@
 package dev.chromium.jnizero.codegen;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -20,34 +21,38 @@ final class JavaProxyEmitter {
                 Map.of(
                         "packageName", binding.pkg(),
                         "className", binding.name(),
+                        "nativeInterface", binding.nativeInterface(),
                         "methods", methods));
     }
 
     private String emitMethod(JniMethod method) {
-        String arguments = method.parameters().stream()
-                .map(JniParameter::name)
+        var arguments = new ArrayList<String>();
+        var nativeParameters = new ArrayList<String>();
+        for (JniParameter parameter : method.parameters()) {
+            String argument = parameter.name();
+            if (arguments.isEmpty() && method.hasNativeReceiver()) {
+                argument = "java.util.Objects.requireNonNull(" + argument + ")";
+            }
+            arguments.add(parameter.type().isPointer()
+                    ? "org.jni_zero.JniZeroInternal.getNativePtr(" + argument + ")"
+                    : argument);
+            nativeParameters.add(parameter.type().javaNative() + " " + parameter.name());
+        }
+        String parameters = method.parameters().stream()
+                .map(parameter -> parameter.type().java() + " " + parameter.name())
                 .collect(Collectors.joining(", "));
         return StrictTemplate.render(
                 "java_native_method.tpl",
                 Map.of(
                         "nativeReturnType", method.returnType().javaNative(),
                         "capitalizedMethodName", method.capitalizedName(),
-                        "nativeParameters", parameters(method, true),
+                        "nativeParameters", String.join(", ", nativeParameters),
                         "returnType", method.returnType().java(),
                         "methodName", method.name(),
-                        "parameters", parameters(method, false),
+                        "parameters", parameters,
                         "returnStatement", method.returnType().isVoid()
                                 ? ""
                                 : "return " + method.returnType().javaCast(),
-                        "arguments", arguments));
-    }
-
-    private static String parameters(JniMethod method, boolean nativeTypes) {
-        return method.parameters().stream()
-                .map(parameter -> (nativeTypes
-                                ? parameter.type().javaNative()
-                                : parameter.type().java())
-                        + " " + parameter.name())
-                .collect(Collectors.joining(", "));
+                        "arguments", String.join(", ", arguments)));
     }
 }

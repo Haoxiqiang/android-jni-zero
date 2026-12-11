@@ -18,6 +18,7 @@ rootProject.name = "android-jni-zero"
 
 include(":app")
 include(":jni-zero-api")
+include(":jni-zero-runtime")
 include(":libraries:jni-alpha")
 include(":libraries:jni-beta")
 includeBuild("build-logic")

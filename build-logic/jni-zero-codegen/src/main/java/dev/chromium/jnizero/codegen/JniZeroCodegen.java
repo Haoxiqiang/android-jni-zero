@@ -11,7 +11,12 @@ import java.util.List;
 public final class JniZeroCodegen {
     private JniZeroCodegen() {}
 
-    public record Request(List<Path> javaSources, Path javaOutput, Path headerOutput, Path report) {}
+    public record Request(List<Path> javaSources, Path javaOutput, Path headerOutput, Path report,
+            boolean runtime) {
+        public Request(List<Path> javaSources, Path javaOutput, Path headerOutput, Path report) {
+            this(javaSources, javaOutput, headerOutput, report, false);
+        }
+    }
 
     public static void generate(Request request) throws IOException {
         List<Path> sources = request.javaSources().stream().sorted().toList();
@@ -20,14 +25,14 @@ public final class JniZeroCodegen {
         Files.createDirectories(request.javaOutput());
         Files.createDirectories(request.headerOutput());
 
-        List<Binding> bindings = JniSourceParser.parse(sources);
+        List<Binding> bindings = JniSourceParser.parse(sources, request.runtime());
         JavaProxyEmitter javaEmitter = new JavaProxyEmitter();
         CppHeaderEmitter headerEmitter = new CppHeaderEmitter();
         for (Binding binding : bindings) {
             if (!binding.natives().isEmpty()) {
                 write(javaEmitter.outputPath(binding, request.javaOutput()), javaEmitter.emit(binding));
             }
-            Path headerDirectory = binding.name().equals("JniInit")
+            Path headerDirectory = request.runtime()
                     ? request.headerOutput().resolve("third_party/jni_zero/generate_jni")
                     : request.headerOutput();
             write(headerDirectory.resolve(binding.name() + "_shared_jni.h"), headerEmitter.emitShared(binding));

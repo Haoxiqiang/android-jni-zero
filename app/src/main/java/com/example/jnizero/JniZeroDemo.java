@@ -2,12 +2,14 @@ package com.example.jnizero;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniZeroRuntime;
 import org.jni_zero.NativeMethods;
 
 /** Small bidirectional JNI Zero API used by the sample activity. */
 @JNINamespace("jni_zero_demo")
 public final class JniZeroDemo {
     static {
+        JniZeroRuntime.ensureLoaded();
         System.loadLibrary("jni_zero_demo");
     }
 

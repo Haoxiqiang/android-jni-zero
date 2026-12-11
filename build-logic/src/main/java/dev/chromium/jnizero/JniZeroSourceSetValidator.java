@@ -16,8 +16,7 @@ final class JniZeroSourceSetValidator {
 
     private JniZeroSourceSetValidator() {}
 
-    static void validate(String projectPath, String runtimeLibrary, List<SourceSet> sourceSets) {
-        validateLibrary("runtimeLibrary", runtimeLibrary);
+    static void validate(String projectPath, List<SourceSet> sourceSets) {
         Set<String> libraries = new TreeSet<>();
         Map<Path, String> roots = new TreeMap<>();
         for (SourceSet sourceSet : sourceSets) {

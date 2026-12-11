@@ -2,6 +2,7 @@ package dev.chromium.jnizero.compiletest;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniZeroRuntime;
 import org.jni_zero.NativeMethods;
 
 /** Compile fixture covering every Java/JNI type supported by this bounded generator. */
@@ -10,6 +11,7 @@ public final class JniStandardTypes {
     private static int sVoidCallbackCount;
 
     static {
+        JniZeroRuntime.ensureLoaded();
         System.loadLibrary("jni_zero_demo");
     }
 
@@ -51,6 +53,30 @@ public final class JniStandardTypes {
     @CalledByNative
     static Object[] callbackObjectArray(Object[] value) { return value; }
 
+    @CalledByNative
+    static boolean[] callbackBooleanArray(boolean[] value) { return value; }
+
+    @CalledByNative
+    static byte[] callbackByteArray(byte[] value) { return value; }
+
+    @CalledByNative
+    static char[] callbackCharArray(char[] value) { return value; }
+
+    @CalledByNative
+    static short[] callbackShortArray(short[] value) { return value; }
+
+    @CalledByNative
+    static int[] callbackIntArray(int[] value) { return value; }
+
+    @CalledByNative
+    static long[] callbackLongArray(long[] value) { return value; }
+
+    @CalledByNative
+    static float[] callbackFloatArray(float[] value) { return value; }
+
+    @CalledByNative
+    static double[] callbackDoubleArray(double[] value) { return value; }
+
     @NativeMethods
     interface Natives {
         void doNothing();
@@ -65,6 +91,14 @@ public final class JniStandardTypes {
         String roundTripString(String value);
         Object roundTripObject(Object value);
         Object[] roundTripObjectArray(Object[] value);
+        boolean[] roundTripBooleanArray(boolean[] value);
+        byte[] roundTripByteArray(byte[] value);
+        char[] roundTripCharArray(char[] value);
+        short[] roundTripShortArray(short[] value);
+        int[] roundTripIntArray(int[] value);
+        long[] roundTripLongArray(long[] value);
+        float[] roundTripFloatArray(float[] value);
+        double[] roundTripDoubleArray(double[] value);
     }
 
     /** Executes every supported type through Java -> C++ -> Java on ART. */
@@ -88,7 +122,33 @@ public final class JniStandardTypes {
         check(natives.roundTripObject(objectValue) == objectValue, "Object identity");
         Object[] arrayValue = {objectValue, stringValue};
         check(natives.roundTripObjectArray(arrayValue) == arrayValue, "Object[] identity");
-        return "JNI standard type matrix: 12/12";
+        boolean[] booleanArray = {true};
+        check(natives.roundTripBooleanArray(booleanArray) == booleanArray, "boolean[]");
+        check(natives.roundTripBooleanArray(null) == null, "null boolean[]");
+        byte[] byteArray = {(byte) -1};
+        check(natives.roundTripByteArray(byteArray) == byteArray, "byte[]");
+        check(natives.roundTripByteArray(null) == null, "null byte[]");
+        char[] charArray = {'\uffff'};
+        check(natives.roundTripCharArray(charArray) == charArray, "char[]");
+        check(natives.roundTripCharArray(null) == null, "null char[]");
+        short[] shortArray = {(short) -123};
+        check(natives.roundTripShortArray(shortArray) == shortArray, "short[]");
+        check(natives.roundTripShortArray(null) == null, "null short[]");
+        int[] intArray = {Integer.MIN_VALUE};
+        check(natives.roundTripIntArray(intArray) == intArray, "int[]");
+        check(natives.roundTripIntArray(null) == null, "null int[]");
+        long[] longArray = {Long.MIN_VALUE};
+        check(natives.roundTripLongArray(longArray) == longArray, "long[]");
+        check(natives.roundTripLongArray(null) == null, "null long[]");
+        float[] floatArray = {-0.0f};
+        check(natives.roundTripFloatArray(floatArray) == floatArray, "float[]");
+        check(natives.roundTripFloatArray(null) == null, "null float[]");
+        double[] doubleArray = {Double.NaN};
+        check(natives.roundTripDoubleArray(doubleArray) == doubleArray, "double[]");
+        check(natives.roundTripDoubleArray(null) == null, "null double[]");
+        int[] empty = new int[0];
+        check(natives.roundTripIntArray(empty) == empty, "empty int[]");
+        return "JNI standard type matrix: 20/20";
     }
 
     private static void check(boolean condition, String type) {

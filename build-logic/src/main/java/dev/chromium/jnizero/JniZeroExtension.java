@@ -12,7 +12,6 @@ public class JniZeroExtension {
     private final DirectoryProperty jniZeroDirectory;
     private final DirectoryProperty goldenDirectory;
     private final DirectoryProperty compileTestSourceDirectory;
-    private final Property<String> runtimeLibrary;
     private final NamedDomainObjectContainer<JniZeroSourceSet> sourceSets;
     private final JniZeroSourceSet main;
 
@@ -21,8 +20,6 @@ public class JniZeroExtension {
         jniZeroDirectory = objects.directoryProperty();
         goldenDirectory = objects.directoryProperty();
         compileTestSourceDirectory = objects.directoryProperty();
-        runtimeLibrary = objects.property(String.class);
-        runtimeLibrary.convention("jni_zero_runtime");
         sourceSets = objects.domainObjectContainer(
                 JniZeroSourceSet.class,
                 name -> objects.newInstance(JniZeroSourceSet.class, name));
@@ -36,11 +33,6 @@ public class JniZeroExtension {
     public Property<String> getNativeLibrary() { return main.getNativeLibrary(); }
 
     public void nativeLibrary(String cmakeLibrary) { main.nativeLibrary(cmakeLibrary); }
-
-    /** The CMake library that compiles the vendored JNI Zero runtime sources. */
-    public Property<String> getRuntimeLibrary() { return runtimeLibrary; }
-
-    public void runtimeLibrary(String cmakeLibrary) { runtimeLibrary.set(cmakeLibrary); }
 
     public NamedDomainObjectContainer<JniZeroSourceSet> getSourceSets() { return sourceSets; }
 

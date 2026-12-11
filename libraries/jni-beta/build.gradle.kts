@@ -3,20 +3,22 @@ plugins {
     id("dev.chromium.jni-zero")
 }
 
-val jniZeroDir = rootProject.layout.projectDirectory.dir("third_party/jni_zero").asFile
-
 android {
     namespace = "dev.chromium.jnizero.beta"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
+    buildFeatures.prefab = true
 
     defaultConfig {
         minSdk = 23
+        providers.gradleProperty("jniZeroAbis").orNull?.let { value ->
+            ndk.abiFilters += value.split(',').map(String::trim).filter(String::isNotEmpty)
+        }
         externalNativeBuild {
             cmake {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                    "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
+                    "-DANDROID_STL=c++_shared",
                 )
                 cppFlags("-std=c++20")
             }
@@ -37,7 +39,7 @@ android {
 }
 
 dependencies {
-    compileOnly(project(":jni-zero-api"))
+    implementation(project(":jni-zero-runtime"))
 }
 
 jniZero {

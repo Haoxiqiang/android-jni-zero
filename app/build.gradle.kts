@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":jni-zero-api"))
+    implementation(project(":jni-zero-runtime"))
     implementation(project(":libraries:jni-alpha"))
     implementation(project(":libraries:jni-beta"))
 }
@@ -32,6 +32,7 @@ android {
     namespace = "com.example.jnizero"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
+    buildFeatures.prefab = true
 
     defaultConfig {
         applicationId = "com.example.jnizero"
@@ -48,6 +49,7 @@ android {
             cmake {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    "-DANDROID_STL=c++_shared",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
                     "-DJNI_ZERO_TEST_HEADERS=${jniZeroCompileTestHeaders.path}",
                 )

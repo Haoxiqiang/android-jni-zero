@@ -6,17 +6,22 @@ record Binding(
         String pkg,
         String name,
         String namespace,
+        String nativeInterface,
         List<JniMethod> natives,
         List<JniMethod> callbacks) {
     String qualifiedName() {
         return pkg.isEmpty() ? name : pkg + "." + name;
     }
 
+    String cppName() {
+        return name.matches("[A-Za-z_][A-Za-z0-9_]*") ? name : JniNames.mangle(name);
+    }
+
     String classAccessor() {
-        return qualifiedName().replace('.', '_') + "_clazz";
+        return JniNames.mangle(qualifiedName()) + "_clazz";
     }
 
     String guard(String suffix) {
-        return qualifiedName().replace('.', '_') + '_' + suffix;
+        return JniNames.mangle(qualifiedName()) + '_' + suffix;
     }
 }

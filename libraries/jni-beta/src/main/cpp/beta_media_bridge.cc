@@ -12,9 +12,6 @@ static int32_t JNI_BetaMediaBridge_Scale(int32_t value, int32_t factor) {
 
 DEFINE_JNI(BetaMediaBridge)
 
-extern "C" __attribute__((visibility("default"))) jint JNI_OnLoad(
-    JavaVM* vm,
-    void*) {
-  jni_zero::InitVM(vm);
-  return JNI_VERSION_1_6;
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
+  return jni_zero::IsVMInitialized() ? JNI_VERSION_1_6 : JNI_ERR;
 }

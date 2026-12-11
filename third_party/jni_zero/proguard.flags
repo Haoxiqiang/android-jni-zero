@@ -3,14 +3,19 @@
 # found in the LICENSE file.
 
 # Keeps for method level annotations.
--keepclasseswithmembers,allowaccessmodification class ** {
-  @**org.jni_zero.AccessedByNative <fields>;
-}
 -keepclasseswithmembers,includedescriptorclasses,allowaccessmodification,allowoptimization class ** {
   @**org.jni_zero.CalledByNative <methods>;
 }
 -keepclasseswithmembers,includedescriptorclasses,allowaccessmodification,allowoptimization class ** {
   @**org.jni_zero.CalledByNativeUnchecked <methods>;
+}
+
+# Constructors looked up from C++ use the declared JVM descriptors.
+-keepclasseswithmembers,includedescriptorclasses,allowaccessmodification,allowoptimization class ** {
+  @**org.jni_zero.CalledByNative <init>(...);
+}
+-keepclasseswithmembers,includedescriptorclasses,allowaccessmodification,allowoptimization class ** {
+  @**org.jni_zero.CalledByNativeUnchecked <init>(...);
 }
 
 # Allow unused native methods to be removed, but prevent renaming on those that

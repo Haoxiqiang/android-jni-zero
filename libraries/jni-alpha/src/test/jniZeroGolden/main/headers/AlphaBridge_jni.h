@@ -10,7 +10,7 @@
 
 inline jclass dev_chromium_jnizero_alpha_AlphaBridge_clazz(JNIEnv* env) {
   static std::atomic<jclass> cached_class;
-  return jni_zero::internal::LazyGetClass(env, "dev/chromium/jnizero/alpha/AlphaBridge", &cached_class);
+  return jni_zero::internal::LazyGetClass(env, "dev.chromium.jnizero.alpha.AlphaBridge", &cached_class);
 }
 
 namespace jni_zero_alpha {

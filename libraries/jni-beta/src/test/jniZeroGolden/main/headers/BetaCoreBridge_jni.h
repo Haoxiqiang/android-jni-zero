@@ -10,7 +10,7 @@
 
 inline jclass dev_chromium_jnizero_beta_BetaCoreBridge_clazz(JNIEnv* env) {
   static std::atomic<jclass> cached_class;
-  return jni_zero::internal::LazyGetClass(env, "dev/chromium/jnizero/beta/BetaCoreBridge", &cached_class);
+  return jni_zero::internal::LazyGetClass(env, "dev.chromium.jnizero.beta.BetaCoreBridge", &cached_class);
 }
 
 #define DEFINE_JNI_FOR_BetaCoreBridge() \

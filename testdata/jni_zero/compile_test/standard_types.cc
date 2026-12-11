@@ -51,7 +51,63 @@ JNI_JniStandardTypes_RoundTripObjectArray(
   return Java_JniStandardTypes_callbackObjectArray(env, value);
 }
 
-// Compile every generated C++ -> Java accessor as an actual call expression. This function is
+static jni_zero::ScopedJavaLocalRef<jbooleanArray>
+JNI_JniStandardTypes_RoundTripBooleanArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jbooleanArray>& value) {
+  return Java_JniStandardTypes_callbackBooleanArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jbyteArray>
+JNI_JniStandardTypes_RoundTripByteArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jbyteArray>& value) {
+  return Java_JniStandardTypes_callbackByteArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jcharArray>
+JNI_JniStandardTypes_RoundTripCharArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jcharArray>& value) {
+  return Java_JniStandardTypes_callbackCharArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jshortArray>
+JNI_JniStandardTypes_RoundTripShortArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jshortArray>& value) {
+  return Java_JniStandardTypes_callbackShortArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jintArray>
+JNI_JniStandardTypes_RoundTripIntArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jintArray>& value) {
+  return Java_JniStandardTypes_callbackIntArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jlongArray>
+JNI_JniStandardTypes_RoundTripLongArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jlongArray>& value) {
+  return Java_JniStandardTypes_callbackLongArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jfloatArray>
+JNI_JniStandardTypes_RoundTripFloatArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jfloatArray>& value) {
+  return Java_JniStandardTypes_callbackFloatArray(env, value);
+}
+
+static jni_zero::ScopedJavaLocalRef<jdoubleArray>
+JNI_JniStandardTypes_RoundTripDoubleArray(
+    JNIEnv* env,
+    const jni_zero::JavaRef<jdoubleArray>& value) {
+  return Java_JniStandardTypes_callbackDoubleArray(env, value);
+}
+
+// Compile the scalar and object C++ -> Java accessors as an actual call expression. This function is
 // intentionally not executed: try_compile validates descriptors, wrapper parameters and returns.
 [[maybe_unused]] static void CompileCalledByNativeAccessors(
     JNIEnv* env,

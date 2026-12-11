@@ -127,11 +127,16 @@ public abstract class VerifyJniZeroGoldenTask extends DefaultTask {
                 + " lines)";
     }
 
-    private static GradleException mismatch(String details) {
+    private GradleException mismatch(String details) {
+        String taskPath = getPath();
+        String projectPath = taskPath.substring(0, taskPath.lastIndexOf(':'));
+        String updateTask = getName().equals("verifyJniZeroRuntimeGolden")
+                ? "updateJniZeroRuntimeGolden"
+                : "updateJniZeroGolden";
         return new GradleException(
                 "JNI Zero generated output no longer matches the reviewed golden files: "
                         + details
                         + "\nInspect the generator/API change. If intentional, run "
-                        + "./gradlew :app:updateJniZeroGolden and review the diff.");
+                        + "./gradlew " + projectPath + ':' + updateTask + " and review the diff.");
     }
 }

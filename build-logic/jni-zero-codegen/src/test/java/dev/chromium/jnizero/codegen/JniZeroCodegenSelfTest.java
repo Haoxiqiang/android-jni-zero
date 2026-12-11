@@ -94,13 +94,6 @@ public final class JniZeroCodegenSelfTest {
                 "overloaded or duplicate @CalledByNative method is not supported: x");
         expectFailure(
                 root,
-                "InstanceCallback.java",
-                "package sample; final class InstanceCallback {"
-                        + " @org.jni_zero.CalledByNative int x() { return 0; } }",
-                "InstanceCallback.java:1:",
-                "only static @CalledByNative is supported: x");
-        expectFailure(
-                root,
                 "UnsupportedType.java",
                 "package sample; final class UnsupportedType { @org.jni_zero.NativeMethods interface Natives { java.util.List x(); } }",
                 "UnsupportedType.java:1:",
@@ -117,17 +110,10 @@ public final class JniZeroCodegenSelfTest {
                 "final class DefaultPackage { @org.jni_zero.NativeMethods interface Natives { int x(); } }",
                 "DefaultPackage.java:1:",
                 "JNI classes that declare @NativeMethods must have a package");
-        for (String primitive : List.of("boolean", "byte", "char", "short", "int", "long", "float", "double")) {
-            String className = Character.toUpperCase(primitive.charAt(0)) + primitive.substring(1) + "Array";
-            expectFailure(
-                    root,
-                    className + ".java",
-                    "package sample; final class " + className
-                            + " { @org.jni_zero.NativeMethods interface Natives { " + primitive + "[] value(); } }",
-                    className + ".java:1:",
-                    "Unsupported JNI Zero type: " + primitive + "[]");
-        }
-
+        verifyExtendedBindings(root);
+        verifyRuntimeLayout(root);
+        verifyInvalidPointers(root);
+        verifyInvalidConversionsAndCallbacks(root);
         verifyStandardTypeMatrix(root);
         verifyTemplateContracts();
         verifyCppMacroWriter();
@@ -157,10 +143,15 @@ public final class JniZeroCodegenSelfTest {
             {"String", "String", "Object", "jobject", "Ljava/lang/String;"},
             {"Object", "Object", "Object", "jobject", "Ljava/lang/Object;"},
             {"ObjectArray", "Object[]", "Object", "jobject", "[Ljava/lang/Object;"},
+            {"BooleanArray", "boolean[]", "Object", "jobject", "[Z"},
+            {"ByteArray", "byte[]", "Object", "jobject", "[B"},
+            {"CharArray", "char[]", "Object", "jobject", "[C"},
+            {"ShortArray", "short[]", "Object", "jobject", "[S"},
+            {"IntArray", "int[]", "Object", "jobject", "[I"},
+            {"LongArray", "long[]", "Object", "jobject", "[J"},
+            {"FloatArray", "float[]", "Object", "jobject", "[F"},
+            {"DoubleArray", "double[]", "Object", "jobject", "[D"},
         };
-        Object[] implementedTypes = JniType.values();
-        require(implementedTypes.length == types.length + 1,
-                "the supported Type enum changed without a complete standard-type test case");
         require(java.contains("private static native void nativeDoNothing();"), "void proxy mapping is missing");
         require(header.contains("JNI_ZERO_BOUNDARY_EXPORT void Java_dev_chromium_jnizero_compiletest_JniStandardTypesJni_nativeDoNothing"),
                 "void JNI boundary mapping is missing");
@@ -183,9 +174,178 @@ public final class JniZeroCodegenSelfTest {
                     suffix + " callback descriptor is missing");
         }
         String json = Files.readString(report);
-        require(json.contains("\"nativeMethodCount\": 12"), "standard report native count is wrong");
-        require(json.contains("\"calledByNativeCount\": 12"), "standard report callback count is wrong");
-        compileGeneratedProxy(root, source, proxy);
+        require(json.contains("\"nativeMethodCount\": " + (types.length + 1)), "standard report native count is wrong");
+        require(json.contains("\"calledByNativeCount\": " + (types.length + 1)), "standard report callback count is wrong");
+        compileGeneratedProxy(root, source, proxy, repositoryRoot.resolve(
+                "third_party/jni_zero/java/src/org/jni_zero/JniZeroRuntime.java"));
+    }
+
+    private static void verifyExtendedBindings(Path root) throws Exception {
+        Path tokens = root.resolve("PointerTokens.java");
+        Files.writeString(tokens, """
+                package sample_feature;
+                import org.jni_zero.JniType;
+                import org.jni_zero.JniTypeToken;
+                class PointerTokens {
+                  @JniType("::sample_feature::Counter")
+                  interface Counter$Token extends JniTypeToken {}
+                }
+                """);
+        Path source = root.resolve("Extended_Bridge.java");
+        Files.writeString(source, """
+                package sample_feature;
+                import org.jni_zero.*;
+                import sample_feature.PointerTokens.Counter$Token;
+                @JNINamespace("sample_feature")
+                class Extended_Bridge {
+                  @CalledByNative Extended_Bridge(int value) {}
+                  @CalledByNativeUnchecked String label(String prefix) { return prefix; }
+                  @CalledByNative static void borrow(JniPtr<Counter$Token> ptr) {}
+                  @CalledByNative static void take(JniUniquePtr<Counter$Token> owner,
+                          JniRawPtr<Counter$Token> raw, @JniType("Text") String value) {}
+                  @CalledByNative static JniPtr<Counter$Token> held() { return null; }
+                  @CalledByNative static @JniType("Text") String text(@JniType("Text") String arg) {
+                    return arg;
+                  }
+                  @NativeMethods interface BridgeNatives {
+                    JniUniquePtr<Counter$Token> create_owner();
+                    int value(JniPtr<Counter$Token> self);
+                    @JniType("Mode") int convert(@JniType("std::vector<int32_t>") int[] values);
+                  }
+                }
+                """);
+        Path java = root.resolve("extended-java");
+        Path headers = root.resolve("extended-headers");
+        JniZeroCodegen.generate(new JniZeroCodegen.Request(
+                List.of(source, tokens), java, headers, root.resolve("extended-report.json")));
+        String proxy = Files.readString(java.resolve("sample_feature/Extended_BridgeJni.java"));
+        String header = Files.readString(headers.resolve("Extended_Bridge_jni.h"));
+        require(proxy.contains("implements Extended_Bridge.BridgeNatives"),
+                "proxy must implement the annotated interface by its declared name");
+        require(proxy.contains("JniPtr<sample_feature.PointerTokens.Counter$Token> self"),
+                "tokens declared in other source-set files must retain valid Java source names");
+        require(proxy.contains("private static native int nativeValue(long self);"),
+                "safe pointer input must use a long JVM boundary");
+        require(proxy.contains("org.jni_zero.JniZeroInternal.getNativePtr(java.util.Objects.requireNonNull(self))"),
+                "proxy must reject a null native receiver before entering C++");
+        require(proxy.contains("private static native Object nativeCreate_owner();"),
+                "safe pointer return must use an object JVM boundary");
+        require(header.contains("Java_sample_1feature_Extended_1BridgeJni_nativeCreate_1owner"),
+                "native symbol must escape underscores across package, class, and method");
+        require(header.contains("Java_Extended_Bridge_Constructor(JNIEnv* env, jint value)")
+                        && header.contains("TYPE_INSTANCE>(env, clazz, \"<init>\", \"(I)V\"")
+                        && header.contains("env->NewObject(clazz, call_context.method_id(), value)"),
+                "constructor must look up <init> and call NewObject");
+        require(header.contains("JniJavaCallContext<false>")
+                        && header.contains("env->CallObjectMethod(obj.obj(), call_context.method_id()"),
+                "unchecked instance callback must use the passed receiver");
+        require(header.contains("CreateJavaJniPtr(env, reinterpret_cast<jlong>(ptr))")
+                        && header.contains("ReleaseJavaJniPtr(env, ptr_converted)"),
+                "borrowed pointers must be invalidated after callback");
+        require(header.contains("TransferJavaJniUniquePtr(env, return_value)"),
+                "native unique pointer returns must transfer ownership");
+        int prepare = header.indexOf("CreateJavaJniUniquePtr(env, reinterpret_cast<jlong>(owner.get())");
+        int rollbackRaw = header.lastIndexOf("AbandonJavaJniRawPtr(env, raw_converted)");
+        int rollbackUnique = header.lastIndexOf("AbandonJavaJniUniquePtr(env, owner_converted)");
+        int commit = header.indexOf("(void)owner.release()");
+        int call = header.indexOf("owner_converted.obj(), raw_converted.obj(), value_converted.obj()");
+        require(prepare >= 0 && rollbackRaw > prepare && rollbackUnique > prepare
+                        && commit > rollbackRaw && commit > rollbackUnique && call > commit,
+                "pending conversion exceptions must abandon raw wrappers and preserve unique ownership");
+        int textStart = header.indexOf("Java_Extended_Bridge_text(");
+        int textEnd = header.indexOf("\n}\n", textStart);
+        require(textStart >= 0 && textEnd > textStart
+                        && !header.substring(textStart, textEnd).contains("return {};"),
+                "checked conversion must accept a result type without a default constructor");
+        require(header.contains("GetJavaJniPtrRawValue(env,"),
+                "callbacks returning a pointer must unwrap the Java handle");
+        require(header.contains("self_converted->Value("),
+                "first pointer named self must use typed C++ member dispatch");
+        require(header.contains("FromJniArray<std::vector<int32_t>>(env, values_ref)")
+                        && header.contains("PrimitiveConvert<Mode, jint>::ToJniType(env,"),
+                "primitive array and scalar conversions must preserve the Java binding signature");
+        require(header.contains("FromJniType<Text>(env,")
+                        && header.contains("ToJniType(env, arg)"),
+                "callback string conversion must use both customization directions");
+    }
+
+    private static void verifyRuntimeLayout(Path root) throws Exception {
+        Path source = root.resolve("RuntimeBinding.java");
+        Files.writeString(source, """
+                package org.jni_zero;
+                import java.util.Map;
+                class RuntimeBinding {
+                    @CalledByNative static Object[] mapToArray(Map<Object, Object> map) {
+                        return null;
+                    }
+                    @NativeMethods interface Natives {
+                        void install(ClassLoader loader);
+                    }
+                }
+                """);
+        Path java = root.resolve("runtime-java");
+        Path headers = root.resolve("runtime-headers");
+        JniZeroCodegen.generate(new JniZeroCodegen.Request(
+                List.of(source), java, headers, root.resolve("runtime-report.json"), true));
+        require(Files.exists(java.resolve("org/jni_zero/RuntimeBindingJni.java")),
+                "runtime proxy follows the declared package");
+        String header = Files.readString(headers.resolve(
+                "third_party/jni_zero/generate_jni/RuntimeBinding_jni.h"));
+        require(header.contains("(Ljava/util/Map;)[Ljava/lang/Object;"),
+                "runtime headers must use JVM generic erasure");
+        require(header.contains("LazyGetClass(env, \"org.jni_zero.RuntimeBinding\""),
+                "runtime class lookup must use the binary name");
+    }
+
+    private static void verifyInvalidPointers(Path root) throws Exception {
+        String prelude = "package sample; import org.jni_zero.*; class BadPointer {"
+                + " @JniType(\"Counter\") interface Token extends JniTypeToken {} ";
+        expectFailure(root, "BadPointerParameter.java",
+                prelude + "@NativeMethods interface Natives { void take(JniRawPtr<Token> value); } }",
+                "BadPointerParameter.java:1:", "@NativeMethods safe pointer parameters must use JniPtr");
+        expectFailure(root, "BadPointerReturn.java",
+                prelude + "@NativeMethods interface Natives { JniPtr<Token> create(); } }",
+                "BadPointerReturn.java:1:", "@NativeMethods safe pointer returns must use");
+        expectFailure(root, "BadCallbackReturn.java",
+                prelude + "@CalledByNative JniUniquePtr<Token> create() { return null; } }",
+                "BadCallbackReturn.java:1:", "@CalledByNative safe pointer returns must use JniPtr");
+        expectFailure(root, "BadPointerArray.java",
+                prelude + "@CalledByNative void take(JniPtr<Token>[] values) {} }",
+                "BadPointerArray.java:1:", "arrays of safe pointers are unsupported");
+        expectFailure(root, "MissingToken.java",
+                prelude + "@CalledByNative void take(JniPtr<Object> values) {} }",
+                "MissingToken.java:1:", "declared in this JNI source set");
+        expectFailure(root, "NullableReceiver.java",
+                prelude + "@NativeMethods interface Natives { int value("
+                        + "@org.jni_zero.internal.Nullable JniPtr<Token> self); } }",
+                "NullableReceiver.java:1:", "native receiver self cannot be @Nullable");
+        expectFailure(root, "RawPointerType.java",
+                prelude + "@NativeMethods interface Natives { void take(JniPtr pointer); } }",
+                "RawPointerType.java:1:", "safe pointer requires one JniTypeToken");
+    }
+
+    private static void verifyInvalidConversionsAndCallbacks(Path root) throws Exception {
+        expectFailure(root, "InvalidConversion.java", """
+                package sample;
+                import org.jni_zero.*;
+                class InvalidConversion {
+                    @NativeMethods interface Natives { @JniType(" ") int value(); }
+                }
+                """, "InvalidConversion.java:4:40:", "@JniType requires one nonempty string literal");
+        expectFailure(root, "ConvertedObjectArray.java", """
+                package sample;
+                import org.jni_zero.*;
+                class ConvertedObjectArray {
+                    @CalledByNative @JniType("std::vector<int>") Object[] values() { return null; }
+                }
+                """, "ConvertedObjectArray.java:4:5:", "@JniType is unsupported");
+        expectFailure(root, "ConflictingCallback.java", """
+                package sample;
+                import org.jni_zero.*;
+                class ConflictingCallback {
+                    @CalledByNative @CalledByNativeUnchecked void callback() {}
+                }
+                """, "ConflictingCallback.java:4:5:", "choose one @CalledByNative annotation");
     }
 
     private static void verifyTemplateContracts() {
@@ -225,7 +385,8 @@ public final class JniZeroCodegenSelfTest {
         }
     }
 
-    private static void compileGeneratedProxy(Path root, Path source, Path proxy) throws Exception {
+    private static void compileGeneratedProxy(Path root, Path source, Path proxy, Path runtime)
+            throws Exception {
         Path stubs = root.resolve("annotation-stubs/org/jni_zero");
         Files.createDirectories(stubs);
         Path calledByNative = stubs.resolve("CalledByNative.java");
@@ -245,6 +406,7 @@ public final class JniZeroCodegenSelfTest {
                 classes.toString(),
                 source.toString(),
                 proxy.toString(),
+                runtime.toString(),
                 calledByNative.toString(),
                 jniNamespace.toString(),
                 nativeMethods.toString());

@@ -1,112 +1,144 @@
 package dev.chromium.jnizero.codegen;
 
-import dev.chromium.jnizero.codegen.JniZeroCodegen.CodegenException;
+import java.util.Locale;
+import java.util.Map;
 
-enum JniType {
-    VOID("void", "void", "V", "void", "void", false),
-    BOOLEAN("boolean", "boolean", "Z", "bool", "jboolean", false),
-    BYTE("byte", "byte", "B", "int8_t", "jbyte", false),
-    CHAR("char", "char", "C", "uint16_t", "jchar", false),
-    SHORT("short", "short", "S", "int16_t", "jshort", false),
-    INT("int", "int", "I", "int32_t", "jint", false),
-    LONG("long", "long", "J", "int64_t", "jlong", false),
-    FLOAT("float", "float", "F", "float", "jfloat", false),
-    DOUBLE("double", "double", "D", "double", "jdouble", false),
-    STRING("String", "Object", "Ljava/lang/String;", "jstring", "jobject", true),
-    OBJECT("Object", "Object", "Ljava/lang/Object;", "jobject", "jobject", true),
-    OBJECT_ARRAY("Object[]", "Object", "[Ljava/lang/Object;", "jobjectArray", "jobject", true);
+record JniType(String java, String descriptor, String jniType, String convertedType,
+        Pointer pointer, String pointerTarget, JniType element) {
+    enum Pointer {
+        NONE, BORROWED, RAW, UNIQUE;
 
-    private final String java;
-    private final String javaNative;
-    private final String descriptor;
-    private final String jniType;
-    private final String boundary;
-    private final boolean reference;
-
-    JniType(
-            String java,
-            String javaNative,
-            String descriptor,
-            String jniType,
-            String boundary,
-            boolean reference) {
-        this.java = java;
-        this.javaNative = javaNative;
-        this.descriptor = descriptor;
-        this.jniType = jniType;
-        this.boundary = boundary;
-        this.reference = reference;
-    }
-
-    static JniType parse(String value) {
-        String simple = value.startsWith("java.lang.") ? value.substring("java.lang.".length()) : value;
-        for (JniType type : values()) {
-            if (type.java.equals(simple)) return type;
+        static Pointer forClass(String binaryName) {
+            return switch (binaryName) {
+                case "org.jni_zero.JniPtr" -> BORROWED;
+                case "org.jni_zero.JniRawPtr" -> RAW;
+                case "org.jni_zero.JniUniquePtr" -> UNIQUE;
+                default -> NONE;
+            };
         }
-        throw new CodegenException("Unsupported JNI Zero type: " + value);
     }
 
-    String java() {
-        return java;
+    private static final Map<String, JniType> PRIMITIVES = Map.ofEntries(
+            Map.entry("void", primitive("void", "V", "void")),
+            Map.entry("boolean", primitive("boolean", "Z", "jboolean")),
+            Map.entry("byte", primitive("byte", "B", "jbyte")),
+            Map.entry("char", primitive("char", "C", "jchar")),
+            Map.entry("short", primitive("short", "S", "jshort")),
+            Map.entry("int", primitive("int", "I", "jint")),
+            Map.entry("long", primitive("long", "J", "jlong")),
+            Map.entry("float", primitive("float", "F", "jfloat")),
+            Map.entry("double", primitive("double", "D", "jdouble")));
+
+    private static JniType primitive(String name, String descriptor, String jniType) {
+        return new JniType(name, descriptor, jniType, null, Pointer.NONE, null, null);
     }
 
-    String javaNative() {
-        return javaNative;
+    static JniType primitive(String name) {
+        return PRIMITIVES.get(name);
     }
 
-    String javaCast() {
-        return reference ? "(" + java + ") " : "";
+    static JniType reference(String java, String binaryName, Pointer pointer, String target) {
+        String jniType = binaryName.equals("java.lang.String") ? "jstring" : "jobject";
+        return new JniType(java, "L" + binaryName.replace('.', '/') + ";",
+                jniType, null, pointer, target, null);
     }
 
-    String descriptor() {
-        return descriptor;
+    static JniType array(JniType element) {
+        String jniType = element.isReference() ? "jobjectArray" : element.jniType + "Array";
+        return new JniType(element.java + "[]", "[" + element.descriptor, jniType,
+                null, Pointer.NONE, null, element);
     }
 
-    String jniType() {
-        return jniType;
-    }
-
-    String jniBoundary() {
-        return boundary;
+    JniType withConversion(String converted) {
+        return new JniType(java, descriptor, jniType, converted, pointer, pointerTarget, element);
     }
 
     boolean isReference() {
-        return reference;
+        return descriptor.startsWith("L") || isArray();
+    }
+
+    boolean isArray() {
+        return element != null;
     }
 
     boolean isVoid() {
-        return this == VOID;
+        return descriptor.equals("V");
+    }
+
+    boolean isPointer() {
+        return pointer != Pointer.NONE;
+    }
+
+    boolean isConverted() {
+        return convertedType != null;
+    }
+
+    String binaryName() {
+        return descriptor.substring(1, descriptor.length() - 1).replace('/', '.');
+    }
+
+    String javaNative() {
+        if (pointer == Pointer.BORROWED) return "long";
+        return isReference() ? "Object" : java;
+    }
+
+    String javaCast() {
+        return isReference() ? "(" + java + ") " : "";
+    }
+
+    String jniBoundary() {
+        if (pointer == Pointer.BORROWED) return "jlong";
+        return isReference() ? "jobject" : jniType;
     }
 
     String cpp() {
-        return reference ? "::jni_zero::ScopedJavaLocalRef<" + jniType + ">" : jniType;
+        if (isPointer()) {
+            return switch (pointer) {
+                case BORROWED -> pointerTarget + "*";
+                case RAW -> "::jni_zero::JniRawPtr<" + pointerTarget + ">";
+                case UNIQUE -> "::jni_zero::JniUniquePtr<" + pointerTarget + ">";
+                case NONE -> throw new IllegalStateException();
+            };
+        }
+        if (isConverted()) return convertedType;
+        return isReference() ? "::jni_zero::ScopedJavaLocalRef<" + jniType + ">" : jniType;
     }
 
     String cppParameter() {
-        return reference ? "const ::jni_zero::JavaRef<" + jniType + ">&" : jniType;
+        if (isPointer()) return pointer == Pointer.UNIQUE ? cpp() + "&&" : cpp();
+        if (isConverted()) {
+            return !isReference() || cpp().endsWith("&&") ? cpp() : "const " + cpp() + "&";
+        }
+        return isReference() ? "const ::jni_zero::JavaRef<" + jniType + ">&" : jniType;
     }
 
     String jniArgument(String name) {
-        return reference ? name + ".obj()" : name;
+        return isReference() ? name + ".obj()" : name;
     }
 
     String jniCall() {
-        if (reference) return "Object";
-        return switch (this) {
-            case BOOLEAN -> "Boolean";
-            case BYTE -> "Byte";
-            case CHAR -> "Char";
-            case SHORT -> "Short";
-            case INT -> "Int";
-            case LONG -> "Long";
-            case FLOAT -> "Float";
-            case DOUBLE -> "Double";
-            default -> throw new CodegenException("No JNI call for " + this);
-        };
+        if (isReference()) return "Object";
+        return java.substring(0, 1).toUpperCase(Locale.ROOT) + java.substring(1);
+    }
+
+    String fromJni(String value) {
+        if (!isReference()) return primitiveConverter() + "::FromJniType(env, " + value + ")";
+        String converter = isArray() ? "FromJniArray" : "FromJniType";
+        return "::jni_zero::" + converter + "<" + cpp() + ">(env, " + value + ")";
+    }
+
+    String toJni(String value) {
+        if (!isReference()) return primitiveConverter() + "::ToJniType(env, " + value + ")";
+        String converter = isArray() ? "ToJniArray" : "ToJniType";
+        return "::jni_zero::" + converter + "(env, " + value + ")";
+    }
+
+    private String primitiveConverter() {
+        return "::jni_zero::internal::PrimitiveConvert<" + cpp() + ", " + jniType + ">";
     }
 
     String callbackReturn() {
-        return reference
+        return isReference()
                 ? "return ::jni_zero::ScopedJavaLocalRef<" + jniType
                         + ">::Adopt(env, static_cast<" + jniType + ">(result));"
                 : "return result;";

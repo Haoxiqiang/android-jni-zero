@@ -16,7 +16,10 @@ val codegenSelfTest by tasks.registering(JavaExec::class) {
     dependsOn(tasks.testClasses)
     val repositoryRoot = rootProject.projectDir.parentFile
     val standardTypes = repositoryRoot.resolve("testdata/jni_zero/compile_test/JniStandardTypes.java")
-    inputs.file(standardTypes)
+    inputs.files(
+        standardTypes,
+        repositoryRoot.resolve("third_party/jni_zero/java/src/org/jni_zero/JniZeroRuntime.java"),
+    )
     systemProperty("jniZeroRepositoryRoot", repositoryRoot.absolutePath)
 }
 

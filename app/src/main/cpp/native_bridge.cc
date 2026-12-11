@@ -18,9 +18,6 @@ static int32_t JNI_JniZeroDemo_Add(int32_t left, int32_t right) {
 
 DEFINE_JNI(JniZeroDemo)
 
-extern "C" __attribute__((visibility("default"))) jint JNI_OnLoad(
-    JavaVM* vm,
-    void*) {
-  jni_zero::InitVM(vm);
-  return JNI_VERSION_1_6;
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
+  return jni_zero::IsVMInitialized() ? JNI_VERSION_1_6 : JNI_ERR;
 }
