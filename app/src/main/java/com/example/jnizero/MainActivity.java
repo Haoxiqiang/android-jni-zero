@@ -16,6 +16,14 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        JniZeroExtensions.installClassLoader();
+        boolean reverseLibraries = getIntent().getBooleanExtra("reverse_libraries", false);
+        if (reverseLibraries) {
+            BetaMediaBridge.scale(7, 6);
+            BetaCoreBridge.subtract(50, 8);
+            AlphaBridge.multiply(6, 7);
+        }
+
         TextView result = new TextView(this);
         result.setTextSize(20);
         String text =
@@ -27,6 +35,7 @@ public final class MainActivity extends Activity {
                         AlphaBridge.label("library"),
                         BetaCoreBridge.subtract(50, 8),
                         BetaMediaBridge.scale(7, 6));
+        text += "\n" + JniZeroExtensions.runChecks(reverseLibraries);
         String debugMatrixResult = runDebugTypeMatrix();
         if (!debugMatrixResult.isEmpty()) text += "\n" + debugMatrixResult;
         result.setText(text);

@@ -44,6 +44,7 @@ jobs:
             :app:assembleDebug \
             :app:assembleRelease \
             :app:check \
+            :jni-zero-api:check \
             :libraries:jni-alpha:check \
             :libraries:jni-beta:check \
             --configuration-cache \
@@ -56,6 +57,7 @@ jobs:
             :app:assembleDebug \
             :app:assembleRelease \
             :app:check \
+            :jni-zero-api:check \
             :libraries:jni-alpha:check \
             :libraries:jni-beta:check \
             --configuration-cache \
@@ -66,3 +68,6 @@ jobs:
 
       - name: Verify JNI test-fixture isolation
         run: ./scripts/verify_jni_fixture_packaging.sh
+
+      - name: Verify shared JNI runtime packaging
+        run: ./scripts/verify_shared_jni_runtime.sh

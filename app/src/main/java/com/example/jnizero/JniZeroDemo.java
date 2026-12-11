@@ -23,6 +23,8 @@ public final class JniZeroDemo {
         return JniZeroDemoJni.get().add(left, right);
     }
 
+    static void ensureLoaded() {}
+
     @CalledByNative
     private static String decorateInJava(String name) {
         return "Java callback received: " + name;
