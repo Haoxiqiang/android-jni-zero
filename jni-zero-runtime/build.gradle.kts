@@ -33,14 +33,14 @@ val stageJniZeroPrefabHeaders = tasks.register<Sync>("stageJniZeroPrefabHeaders"
 
 android {
     namespace = "dev.chromium.jnizero.runtime"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
         minSdk = 23
         consumerProguardFiles(jniZeroDir.file("proguard.flags"))
         providers.gradleProperty("jniZeroAbis").orNull?.let { value ->
-            ndk.abiFilters += value.split(',').map(String::trim).filter(String::isNotEmpty)
+            ndk.abiFilters.addAll(value.split(',').map(String::trim).filter(String::isNotEmpty))
         }
         externalNativeBuild {
             cmake {

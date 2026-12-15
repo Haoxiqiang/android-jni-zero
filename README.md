@@ -24,7 +24,7 @@ Gradle 或 CMake。
 
 ## 运行示例
 
-需要 JDK 17、Android SDK 36、Gradle 9.9.4、AGP 9.5.3、NDK `28.2.13676358` 和 CMake `3.22.1`。
+需要 JDK 17、Android SDK 37.1、Gradle 9.9.4、AGP 9.5.3、NDK `28.2.13676358` 和 CMake `3.22.1`。
 
 ```bash
 ./gradlew :app:assembleDebug

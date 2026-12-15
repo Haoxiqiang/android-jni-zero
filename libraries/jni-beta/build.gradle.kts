@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "dev.chromium.jnizero.beta"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     ndkVersion = "28.2.13676358"
     buildFeatures.prefab = true
 
     defaultConfig {
         minSdk = 23
         providers.gradleProperty("jniZeroAbis").orNull?.let { value ->
-            ndk.abiFilters += value.split(',').map(String::trim).filter(String::isNotEmpty)
+            ndk.abiFilters.addAll(value.split(',').map(String::trim).filter(String::isNotEmpty))
         }
         externalNativeBuild {
             cmake {

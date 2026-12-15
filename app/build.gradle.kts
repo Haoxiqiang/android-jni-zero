@@ -30,19 +30,19 @@ check("upstream_path=third_party/jni_zero" in jniZeroRevision) {
 
 android {
     namespace = "com.example.jnizero"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     ndkVersion = "28.2.13676358"
     buildFeatures.prefab = true
 
     defaultConfig {
         applicationId = "com.example.jnizero"
         minSdk = 23
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
         providers.gradleProperty("jniZeroAbis").orNull?.let { value ->
-            ndk.abiFilters += value.split(',').map(String::trim).filter(String::isNotEmpty)
+            ndk.abiFilters.addAll(value.split(',').map(String::trim).filter(String::isNotEmpty))
         }
 
         externalNativeBuild {
@@ -64,6 +64,7 @@ android {
             // minified release artifact installable for the on-device JNI verification.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 jniZeroDir.resolve("proguard.flags"),
@@ -93,4 +94,9 @@ jniZero {
     compileTestSourceDirectory.set(
         rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"),
     )
+}
+
+// Compile both generated proxies and the debug-only fixtures with strict Java diagnostics.
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.addAll(listOf("-Xlint:unchecked", "-Xlint:deprecation", "-Werror"))
 }

@@ -47,6 +47,10 @@ final class JavaProxyEmitter {
                         "nativeReturnType", method.returnType().javaNative(),
                         "capitalizedMethodName", method.capitalizedName(),
                         "nativeParameters", String.join(", ", nativeParameters),
+                        // The JNI boundary returns Object. The parser validates the token for
+                        // JniRawPtr<T> and JniUniquePtr<T>, but javac cannot check T after erasure.
+                        "pointerCastAnnotation", method.returnType().isPointer()
+                                ? "  @SuppressWarnings(\"unchecked\")\n" : "",
                         "returnType", method.returnType().java(),
                         "methodName", method.name(),
                         "parameters", parameters,

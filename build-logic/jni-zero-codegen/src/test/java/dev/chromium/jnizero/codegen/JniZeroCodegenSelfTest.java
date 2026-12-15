@@ -230,6 +230,9 @@ public final class JniZeroCodegenSelfTest {
                 "proxy must reject a null native receiver before entering C++");
         require(proxy.contains("private static native Object nativeCreate_owner();"),
                 "safe pointer return must use an object JVM boundary");
+        require(proxy.contains("@SuppressWarnings(\"unchecked\")\n  public org.jni_zero.JniUniquePtr<")
+                        && proxy.indexOf("@SuppressWarnings") == proxy.lastIndexOf("@SuppressWarnings"),
+                "only the erased safe pointer return may suppress an unchecked cast");
         require(header.contains("Java_sample_1feature_Extended_1BridgeJni_nativeCreate_1owner"),
                 "native symbol must escape underscores across package, class, and method");
         require(header.contains("Java_Extended_Bridge_Constructor(JNIEnv* env, jint value)")

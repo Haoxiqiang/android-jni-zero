@@ -44,6 +44,7 @@ final class JniZeroExtensionsJni implements JniZeroExtensions.Natives {
   private static native Object nativeCreateOwned(int value);
 
   @Override
+  @SuppressWarnings("unchecked")
   public org.jni_zero.JniUniquePtr<com.example.jnizero.JniZeroExtensions.CounterToken> createOwned(int value) {
     return (org.jni_zero.JniUniquePtr<com.example.jnizero.JniZeroExtensions.CounterToken>) nativeCreateOwned(value);
   }
@@ -51,6 +52,7 @@ final class JniZeroExtensionsJni implements JniZeroExtensions.Natives {
   private static native Object nativeCreateRaw();
 
   @Override
+  @SuppressWarnings("unchecked")
   public org.jni_zero.JniRawPtr<com.example.jnizero.JniZeroExtensions.CounterToken> createRaw() {
     return (org.jni_zero.JniRawPtr<com.example.jnizero.JniZeroExtensions.CounterToken>) nativeCreateRaw();
   }
