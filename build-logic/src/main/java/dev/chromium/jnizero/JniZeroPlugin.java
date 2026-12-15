@@ -1,12 +1,10 @@
 package dev.chromium.jnizero;
 
-import com.android.build.api.dsl.AndroidSourceSet;
 import com.android.build.api.dsl.CommonExtension;
 import com.android.build.api.dsl.DefaultConfig;
 import com.android.build.api.dsl.LibraryDefaultConfig;
 import com.android.build.api.variant.AndroidComponentsExtension;
 import com.android.build.api.variant.SourceDirectories;
-import com.android.build.api.variant.Variant;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.gradle.api.Action;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
@@ -45,13 +42,12 @@ public class JniZeroPlugin implements Plugin<Project> {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked", "deprecation"})
     private void configure(Project project, JniZeroExtension extension, boolean library) {
-        AndroidComponentsExtension components =
+        AndroidComponentsExtension<?, ?, ?> components =
                 project.getExtensions().getByType(AndroidComponentsExtension.class);
         var agp = components.getPluginVersion();
-        if (agp.getMajor() != 9 || agp.getMinor() != 4 || agp.getMicro() != 1) {
-            throw new IllegalStateException("dev.chromium.jni-zero supports AGP 9.4.1; found "
+        if (agp.getMajor() != 9 || agp.getMinor() != 5 || agp.getMicro() != 3) {
+            throw new IllegalStateException("dev.chromium.jni-zero supports AGP 9.5.3; found "
                     + components.getPluginVersion()
                     + ". Re-run the native task-graph and configuration-cache contract tests before upgrading.");
         }
@@ -85,7 +81,7 @@ public class JniZeroPlugin implements Plugin<Project> {
 
         String manifestArgument = "-DJNI_ZERO_LIBRARIES_FILE=" + project.getLayout().getBuildDirectory()
                 .file("generated/jniZero/cmake/jni-zero-libraries.cmake").get().getAsFile().getAbsolutePath();
-        DefaultConfig defaultConfig = (DefaultConfig) androidDsl.getDefaultConfig();
+        DefaultConfig defaultConfig = androidDsl.getDefaultConfig();
         defaultConfig.getExternalNativeBuild().getCmake().getArguments().add(manifestArgument);
 
         components.finalizeDsl(ignored -> {
@@ -94,9 +90,11 @@ public class JniZeroPlugin implements Plugin<Project> {
                         .consumerProguardFile(extension.getJniZeroDirectory().file("proguard.flags").get().getAsFile());
             }
             ValidatedSourceSets validated = validateSourceSets(project, extension);
+            var directories = androidDsl.getSourceSets().getByName("main").getJava().getDirectories();
             for (JniZeroSourceSet sourceSet : extension.getSourceSets()) {
-                ((AndroidSourceSet) androidDsl.getSourceSets().getByName("main")).getJava()
-                        .srcDirs(sourceSet.getJavaSources().getFiles().toArray());
+                for (File source : sourceSet.getJavaSources().getFiles()) {
+                    directories.add(source.getAbsolutePath());
+                }
             }
             metadata.configure(task -> {
                 task.getSourceSetLibraries().set(validated.libraries());
@@ -105,7 +103,7 @@ public class JniZeroPlugin implements Plugin<Project> {
             registerGoldenTasks(project, extension, sourceSetTasks);
         });
 
-        Action<Variant> configureVariant = variant -> {
+        components.onVariants(components.selector().all(), variant -> {
             SourceDirectories java = variant.getSources().getJava();
             if (java != null) {
                 for (TaskProvider<GenerateJniZeroTask> generate : sourceSetTasks.values()) {
@@ -113,7 +111,7 @@ public class JniZeroPlugin implements Plugin<Project> {
                 }
             }
             String suffix = capitalize(variant.getName());
-            // AGP 9.4 exposes generated Java sources publicly, but not generated native include dirs.
+            // AGP 9.5 exposes generated Java sources publicly, but not generated native include dirs.
             // Keep this isolated compatibility adapter so direct CMake tasks cannot race generation.
             project.getTasks().matching(task -> task.getName().equals("pre" + suffix + "Build"))
                     .configureEach(task -> task.dependsOn(lifecycle));
@@ -126,8 +124,7 @@ public class JniZeroPlugin implements Plugin<Project> {
                 project.getTasks().matching(task -> task.getName().equals("pre" + suffix + "Build"))
                         .configureEach(task -> task.dependsOn(compileFixtures));
             }
-        };
-        components.onVariants(components.selector().all(), configureVariant);
+        });
     }
 
     private TaskProvider<GenerateJniZeroTask> registerSourceSetTask(

@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":jni-zero-codegen"))
-    compileOnly("com.android.tools.build:gradle:9.4.1")
+    compileOnly("com.android.tools.build:gradle:9.5.3")
 }
 
 gradlePlugin {
