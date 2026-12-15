@@ -31,7 +31,7 @@ check("upstream_path=third_party/jni_zero" in jniZeroRevision) {
 android {
     namespace = "com.example.jnizero"
     compileSdk = 36
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "28.2.13676358"
     buildFeatures.prefab = true
 
     defaultConfig {
@@ -84,7 +84,7 @@ android {
     }
 
     sourceSets.named("debug") {
-        java.srcDir(rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"))
+        java.directories.add(rootProject.file("testdata/jni_zero/compile_test").path)
     }
 }
 

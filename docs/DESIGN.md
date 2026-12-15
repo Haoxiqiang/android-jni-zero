@@ -64,7 +64,7 @@ consumer ProGuard rules。
 
 ## 固定约束
 
-- 插件当前只接受 AGP `8.13.2`。AGP 没有公开的 task-backed native include API，因此
+- 插件当前只接受 AGP `9.4.1`。AGP 没有公开的 task-backed native include API，因此
   插件在一处接入 `pre<Variant>Build`，避免 CMake task 抢跑。
 - parser 使用 JDK 17 AST 和当前 source set 的 token 索引。普通 JNI 类型采用白名单。
 - 一个类只允许一个 nested `@NativeMethods` interface。

@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":jni-zero-codegen"))
-    compileOnly("com.android.tools.build:gradle:8.13.2")
+    compileOnly("com.android.tools.build:gradle:9.4.1")
 }
 
 gradlePlugin {
@@ -18,13 +18,16 @@ gradlePlugin {
     }
 }
 
-val jniZeroSourceSetContractTest by tasks.registering(JavaExec::class) {
+val jniZeroSourceSetContractTest = tasks.register<JavaExec>("jniZeroSourceSetContractTest") {
     group = "verification"
     description = "Runs Java-source-set/native-library ownership contract tests."
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.chromium.jnizero.JniZeroSourceSetValidatorSelfTest")
     dependsOn(tasks.testClasses)
 }
+
+// Contract tests are main classes executed by the JavaExec task below check.
+tasks.test { failOnNoDiscoveredTests.set(false) }
 
 tasks.check {
     dependsOn(jniZeroSourceSetContractTest)

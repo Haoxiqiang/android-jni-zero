@@ -6,9 +6,9 @@ plugins {
     id("dev.chromium.jni-zero") apply false
 }
 
-val runtimeJavaSources = rootProject.layout.projectDirectory.dir("third_party/jni_zero/java/src")
+val runtimeJavaSources = layout.projectDirectory.dir("../third_party/jni_zero/java/src")
 
-val generateJniZeroRuntime by tasks.registering(GenerateJniZeroTask::class) {
+val generateJniZeroRuntime = tasks.register<GenerateJniZeroTask>("generateJniZeroRuntime") {
     group = "jni zero"
     description = "Generates the shared JNI Zero runtime Java proxies and native headers."
     runtime.set(true)
@@ -23,7 +23,7 @@ val generateJniZeroRuntime by tasks.registering(GenerateJniZeroTask::class) {
     bindingReport.set(layout.buildDirectory.file("reports/jniZero/runtime.json"))
 }
 
-val runtimeJniHeaders by configurations.consumable("runtimeJniHeaders")
+val runtimeJniHeaders = configurations.consumable("runtimeJniHeaders")
 artifacts.add(runtimeJniHeaders.name, generateJniZeroRuntime.flatMap { it.headerOutputDirectory }) {
     builtBy(generateJniZeroRuntime)
 }
@@ -41,7 +41,7 @@ sourceSets.main {
 
 val runtimeGolden = layout.projectDirectory.dir("src/test/jniZeroGolden")
 
-val verifyJniZeroRuntimeGolden by tasks.registering(VerifyJniZeroGoldenTask::class) {
+val verifyJniZeroRuntimeGolden = tasks.register<VerifyJniZeroGoldenTask>("verifyJniZeroRuntimeGolden") {
     group = "verification"
     actualJavaDirectory.set(generateJniZeroRuntime.flatMap { it.javaOutputDirectory })
     actualHeaderDirectories.from(generateJniZeroRuntime.flatMap { it.headerOutputDirectory })

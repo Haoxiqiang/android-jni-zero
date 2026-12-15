@@ -3,7 +3,7 @@ set -euo pipefail
 
 apk_path="${1:-app/build/outputs/apk/release/app-release.apk}"
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-ndk_root="${2:-${sdk_root:+$sdk_root/ndk/27.0.12077973}}"
+ndk_root="${2:-${sdk_root:+$sdk_root/ndk/28.2.13676358}}"
 if [[ ! -d "$ndk_root" && -n "${ANDROID_NDK_HOME:-}" ]]; then
   ndk_root="$ANDROID_NDK_HOME"
 fi

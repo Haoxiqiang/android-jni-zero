@@ -50,8 +50,8 @@ public class JniZeroPlugin implements Plugin<Project> {
         AndroidComponentsExtension components =
                 project.getExtensions().getByType(AndroidComponentsExtension.class);
         var agp = components.getPluginVersion();
-        if (agp.getMajor() != 8 || agp.getMinor() != 13 || agp.getMicro() != 2) {
-            throw new IllegalStateException("dev.chromium.jni-zero supports AGP 8.13.2; found "
+        if (agp.getMajor() != 9 || agp.getMinor() != 4 || agp.getMicro() != 1) {
+            throw new IllegalStateException("dev.chromium.jni-zero supports AGP 9.4.1; found "
                     + components.getPluginVersion()
                     + ". Re-run the native task-graph and configuration-cache contract tests before upgrading.");
         }
@@ -87,12 +87,12 @@ public class JniZeroPlugin implements Plugin<Project> {
                 .file("generated/jniZero/cmake/jni-zero-libraries.cmake").get().getAsFile().getAbsolutePath();
         DefaultConfig defaultConfig = (DefaultConfig) androidDsl.getDefaultConfig();
         defaultConfig.getExternalNativeBuild().getCmake().getArguments().add(manifestArgument);
-        if (library) {
-            ((LibraryDefaultConfig) defaultConfig)
-                    .consumerProguardFile(extension.getJniZeroDirectory().file("proguard.flags"));
-        }
 
-        components.finalizeDSl(ignored -> {
+        components.finalizeDsl(ignored -> {
+            if (library) {
+                ((LibraryDefaultConfig) defaultConfig)
+                        .consumerProguardFile(extension.getJniZeroDirectory().file("proguard.flags").get().getAsFile());
+            }
             ValidatedSourceSets validated = validateSourceSets(project, extension);
             for (JniZeroSourceSet sourceSet : extension.getSourceSets()) {
                 ((AndroidSourceSet) androidDsl.getSourceSets().getByName("main")).getJava()
@@ -113,7 +113,7 @@ public class JniZeroPlugin implements Plugin<Project> {
                 }
             }
             String suffix = capitalize(variant.getName());
-            // AGP 8.x exposes generated Java sources publicly, but not generated native include dirs.
+            // AGP 9.4 exposes generated Java sources publicly, but not generated native include dirs.
             // Keep this isolated compatibility adapter so direct CMake tasks cannot race generation.
             project.getTasks().matching(task -> task.getName().equals("pre" + suffix + "Build"))
                     .configureEach(task -> task.dependsOn(lifecycle));

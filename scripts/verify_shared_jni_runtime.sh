@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sdk_root=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
-ndk_root=${ANDROID_NDK_HOME:-${sdk_root:+$sdk_root/ndk/27.0.12077973}}
+ndk_root=${ANDROID_NDK_HOME:-${sdk_root:+$sdk_root/ndk/28.2.13676358}}
 abi=${JNI_ZERO_VERIFY_ABI:-arm64-v8a}
 archives=("$@")
 if ((${#archives[@]} == 0)); then

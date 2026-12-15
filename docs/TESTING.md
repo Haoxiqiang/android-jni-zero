@@ -67,14 +67,14 @@ Debug 标准类型矩阵：
 
 ```bash
 ./gradlew -PjniZeroAbis=arm64-v8a :app:assembleDebug
-./scripts/verify_debug_jni_matrix.sh "$ANDROID_SDK_ROOT/platform-tools/adb"
+ANDROID_SERIAL=emulator-5554 ./scripts/verify_debug_jni_matrix.sh "$ANDROID_SDK_ROOT/platform-tools/adb"
 ```
 
 Release + R8：
 
 ```bash
 ./gradlew -PjniZeroAbis=arm64-v8a :app:assembleRelease
-./scripts/verify_release_jni_zero.sh "$ANDROID_SDK_ROOT/platform-tools/adb"
+ANDROID_SERIAL=emulator-5554 ./scripts/verify_release_jni_zero.sh "$ANDROID_SDK_ROOT/platform-tools/adb"
 ```
 
 无需设备的检查：
@@ -85,5 +85,12 @@ Release + R8：
 ./scripts/verify_shared_jni_runtime.sh
 ```
 
-CI 固定 JDK 17、SDK 36、NDK `27.0.12077973` 和 CMake `3.22.1`，使用 arm64-v8a 构建，
+CI 固定 JDK 17、SDK 36、NDK `28.2.13676358` 和 CMake `3.22.1`，使用 arm64-v8a 构建，
 并额外验证 configuration cache 复用。
+
+外部消费工程使用独立的 Gradle 根目录，将 API 和运行库映射到仓库中的模块。
+以下命令验证两个库、多个源集和 x86_64 ABI。设备脚本要求显式指定 ANDROID_SERIAL。
+
+```sh
+./gradlew -p testdata/consumer -PjniZeroAbis=x86_64 :jni-alpha:assembleDebug :jni-beta:assembleDebug --configuration-cache
+```

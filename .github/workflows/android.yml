@@ -33,11 +33,11 @@ jobs:
           sdkmanager \
             'platforms;android-36' \
             'build-tools;36.0.0' \
-            'ndk;27.0.12077973' \
+            'ndk;28.2.13676358' \
             'cmake;3.22.1'
 
       - name: Verify JVM codegen
-        run: ./gradlew -p build-logic :jni-zero-codegen:check --no-daemon
+        run: ./gradlew -p build-logic check :jni-zero-codegen:check --no-daemon
 
       - name: Build and check arm64-v8a
         run: |
@@ -64,6 +64,9 @@ jobs:
             :libraries:jni-beta:check \
             --configuration-cache \
             --no-daemon
+
+      - name: Build external multi-library consumer
+        run: ./gradlew -p testdata/consumer -PjniZeroAbis=x86_64 :jni-alpha:assembleDebug :jni-beta:assembleDebug --configuration-cache
 
       - name: Verify 16 KB alignment
         run: ./scripts/verify_16k_alignment.sh

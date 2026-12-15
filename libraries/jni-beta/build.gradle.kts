@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "dev.chromium.jnizero.beta"
     compileSdk = 36
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "28.2.13676358"
     buildFeatures.prefab = true
 
     defaultConfig {
@@ -43,6 +43,7 @@ dependencies {
 }
 
 jniZero {
+    jniZeroDirectory.set(layout.projectDirectory.dir("../../third_party/jni_zero"))
     nativeLibrary("jni_zero_beta_core")
     sourceSet("media") {
         javaSources("src/mediaJni/java")

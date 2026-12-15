@@ -3,6 +3,7 @@ set -eu
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 adb_executable=${1:-adb}
+: "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the intended test device before installing the sample}"
 debug_apk=${2:-"$project_root/app/build/outputs/apk/debug/app-debug.apk"}
 component="com.example.jnizero/.MainActivity"
 window_dump="/sdcard/jni-zero-debug-matrix-window.xml"

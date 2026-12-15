@@ -2,12 +2,12 @@ plugins {
     id("com.android.library")
 }
 
-val jniZeroDir = rootProject.layout.projectDirectory.dir("third_party/jni_zero")
+val jniZeroDir = layout.projectDirectory.dir("../third_party/jni_zero")
 val runtimeHeaderDir = layout.buildDirectory.dir("generated/jniZero/runtime/headers")
 val prefabHeaderDir = layout.buildDirectory.dir("generated/jniZero/prefab/include")
-val runtimeJniHeaderDependencies by configurations.dependencyScope("runtimeJniHeaderDependencies")
-val runtimeJniHeaders by configurations.resolvable("runtimeJniHeaders") {
-    extendsFrom(runtimeJniHeaderDependencies)
+val runtimeJniHeaderDependencies = configurations.dependencyScope("runtimeJniHeaderDependencies")
+val runtimeJniHeaders = configurations.resolvable("runtimeJniHeaders") {
+    extendsFrom(runtimeJniHeaderDependencies.get())
 }
 
 dependencies {
@@ -18,12 +18,12 @@ dependencies {
     )
 }
 
-val stageJniZeroRuntimeHeaders by tasks.registering(Sync::class) {
+val stageJniZeroRuntimeHeaders = tasks.register<Sync>("stageJniZeroRuntimeHeaders") {
     from(runtimeJniHeaders)
     into(runtimeHeaderDir)
 }
 
-val stageJniZeroPrefabHeaders by tasks.registering(Sync::class) {
+val stageJniZeroPrefabHeaders = tasks.register<Sync>("stageJniZeroPrefabHeaders") {
     from(jniZeroDir) {
         include("*.h")
         into("third_party/jni_zero")
@@ -34,7 +34,7 @@ val stageJniZeroPrefabHeaders by tasks.registering(Sync::class) {
 android {
     namespace = "dev.chromium.jnizero.runtime"
     compileSdk = 36
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         minSdk = 23
