@@ -78,3 +78,9 @@ jobs:
 
       - name: Verify shared JNI runtime packaging
         run: ./scripts/verify_shared_jni_runtime.sh
+
+      - name: Build and verify minimal JNI without libc++
+        run: |
+          ./gradlew -PjniZeroMinimal=true :app:assembleDebug :app:assembleRelease :app:check --no-daemon
+          JNI_ZERO_MINIMAL=1 ./scripts/verify_shared_jni_runtime.sh
+          ./scripts/verify_16k_alignment.sh

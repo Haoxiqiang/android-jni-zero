@@ -4,6 +4,9 @@ set -euo pipefail
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sdk_root=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
 ndk_root=${ANDROID_NDK_HOME:-${sdk_root:+$sdk_root/ndk/28.2.13676358}}
+if [[ ! -d "$ndk_root" && -n "$sdk_root" ]]; then
+  ndk_root="$sdk_root/ndk/28.2.13676358"
+fi
 abi=${JNI_ZERO_VERIFY_ABI:-arm64-v8a}
 archives=("$@")
 if ((${#archives[@]} == 0)); then
@@ -28,6 +31,22 @@ runtime_exports='Java_org_jni_1zero_(JniZero|CommonApis)Jni_'
 runtime_entry="lib/$abi/libjni_zero_runtime.so"
 for apk in "${archives[@]}"; do
   entries=$(unzip -Z1 "$apk")
+  if [[ ${JNI_ZERO_MINIMAL:-0} == 1 ]]; then
+    # Check every packaged ABI, including libraries other than the runtime.
+    while IFS= read -r entry; do
+      [[ "$entry" == lib/*/*.so ]] || continue
+      unzip -p "$apk" "$entry" > "$work_dir/check.so"
+      dynamic=$("$readelf" --dynamic "$work_dir/check.so")
+      symbols=$("$readelf" --dyn-syms --wide "$work_dir/check.so")
+      if [[ "$entry" == */libc++*.so ]] ||
+         grep -Eq 'NEEDED.*\[lib(c\+\+|stdc\+\+)' <<< "$dynamic" ||
+         grep -Eq ' UND (_Z(NK?St|St|n[aw]|d[al])|__cxa_(throw|guard|begin_catch)|__gxx_personality)' <<< "$symbols"; then
+        echo "Unexpected C++ runtime dependency in $apk: $entry" >&2
+        exit 1
+      fi
+    done <<< "$entries"
+    echo "Verified minimal JNI dependencies for all packaged ABIs in $apk."
+  fi
   if [[ $(awk -v entry="$runtime_entry" '$0 == entry {count++} END {print count + 0}' <<< "$entries") != 1 ]]; then
     echo "Expected one $runtime_entry in $apk." >&2
     exit 1

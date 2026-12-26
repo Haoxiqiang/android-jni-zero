@@ -33,6 +33,56 @@ Gradle 或 CMake。
 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。示例覆盖双向调用、安全指针及类型转换，
 并演示多个 Android 模块各自加载业务 `.so`。
 
+## 精简模式
+
+默认构建使用 `c++_shared`，保留完整转换和安全指针示例。若业务库只需要 JNI 引用、
+基础类型和回调，可让运行时及示例库都不链接 libc++：
+
+```bash
+./gradlew -PjniZeroMinimal=true :app:assembleDebug :app:assembleRelease :app:check
+JNI_ZERO_MINIMAL=1 ./scripts/verify_shared_jni_runtime.sh
+```
+
+Gradle 参数 `-PjniZeroMinimal=true` 选择构建模式，环境变量 `JNI_ZERO_MINIMAL=1`
+让验证脚本检查精简版产物。去掉 Gradle 参数重新构建即可切回完整模式。
+两种模式共用输出目录，切换前请先完成当前模式的验证。
+
+精简模式仍使用 NDK 的 C++20 头文件，保留 `JavaRef`、`ScopedJavaLocalRef`、
+原始 JNI 数组、基本类型装箱及自定义转换。它禁用 C++ 异常、RTTI 和默认的容器、
+`std::optional` 转换。例如，去掉 Java `int[]` 上的 `@JniType("std::vector<int32_t>")`，
+在 C++ 入口用 `const jni_zero::JavaRef<jintArray>&` 接收数组。
+`MakeUnique` 等依赖普通 `new/delete` 的调用需要额外的分配和释放符号，精简模式下应避免使用。
+
+### 通过 Prefab 接入
+
+接入其他模块时，给运行时和每个使用生成绑定的模块统一传
+`-DANDROID_STL=none` 和 `-DJNI_ZERO_MINIMAL=ON`。本仓库的 Gradle 脚本已通过
+`-PjniZeroMinimal=true` 同步这两个参数。插件从精简版 Prefab 导入编译和链接选项。
+
+### 直接编入业务库
+
+已有 CMake target 可在 `-DANDROID_STL=none` 下直接编入运行时源码。
+以下示例假定业务库自己实现 `JNI_OnLoad`，`JNI_ZERO_REPO` 指向本仓库根目录，
+`JNI_ZERO_RUNTIME_HEADERS` 指向 `:jni-zero-api:generateJniZeroRuntime` 生成的头文件根目录。
+
+```cmake
+set(zero "${JNI_ZERO_REPO}/third_party/jni_zero")
+target_sources(my_jni PRIVATE
+    "${zero}/common_apis.cc" "${zero}/java_refs.cc"
+    "${zero}/jni_zero.cc" "${zero}/logging.cc")
+target_compile_features(my_jni PRIVATE cxx_std_20)
+target_include_directories(my_jni PRIVATE "${JNI_ZERO_REPO}" "${JNI_ZERO_RUNTIME_HEADERS}")
+target_link_libraries(my_jni PRIVATE log)
+include("${JNI_ZERO_REPO}/jni-zero-runtime/src/main/cpp/jni_zero_minimal.cmake")
+jni_zero_enable_minimal(my_jni PRIVATE)
+```
+
+在 `JNI_OnLoad` 中调用 `jni_zero::InitVM(vm)`。Java 侧依赖 `:jni-zero-api` 并加载
+`my_jni`，业务绑定的头文件目录由调用方添加。此时应跳过会加载独立运行时的
+`JniZeroRuntime.ensureLoaded()` 和会链接 Prefab 的 `include("${JNI_ZERO_LIBRARIES_FILE}")`。
+需要自定义 ClassLoader 时，在加载业务库前调用 `JniZero.setJniClassLoader(...)`。
+初始化后再调用该方法会尝试加载独立运行时。同一进程只保留一份运行时，避免重复初始化 VM 和类缓存。
+
 ## 接入一个模块
 
 模块只需要配置一次。完整范例可直接参考
@@ -65,7 +115,7 @@ jniZero {
 模块的常规 Android/NDK 配置还需要：
 
 - 使用 Java 17 和 C++20；
-- 配置 `externalNativeBuild`，业务 target 与 runtime 使用同一 NDK 和共享 C++ runtime。
+- 配置 `externalNativeBuild`，业务 target 与 runtime 使用同一 NDK 和同一种运行时模式。
 
 仓库内可复制的配置见
 [`libraries/jni-alpha/build.gradle.kts`](libraries/jni-alpha/build.gradle.kts)。
@@ -162,7 +212,8 @@ include("${JNI_ZERO_LIBRARIES_FILE}")
 
 生成文件和诊断报告位于模块的 `build/generated/jniZero/` 与
 `build/reports/jniZero/`，不需要提交。需要审阅的稳定基线放在
-`src/test/jniZeroGolden/`。
+`src/test/jniZeroGolden/`。示例应用的精简版基线单独放在
+`app/src/test/jniZeroMinimalGolden/`，更新步骤见 [Codegen](docs/CODEGEN.md)。
 
 ## 多目录和多 native library
 
@@ -185,7 +236,7 @@ jniZero {
 
 ## 支持范围
 
-当前支持：
+完整模式支持以下能力。精简模式的转换和内存分配限制见[精简模式](#精简模式)。
 
 - nested `@NativeMethods` interface；
 - `@CalledByNative` 静态方法、实例方法和构造器，以及 `@CalledByNativeUnchecked`；
@@ -200,7 +251,7 @@ jniZero {
 安全指针的 `JniTypeToken` 声明和用法放在同一 JNI source set，绑定到具体 C++ 类型。
 短借用回调结束后失效，独占句柄由 Java 调用 `destroy()`，长借用由 Java 调用 `release()`，其 C++ owner
 必须保持对象存活。独立 runtime 默认没有 Chromium 的 BackupRefPtr hook。指针访问与销毁由调用方串行化。
-示例见 [`JniZeroExtensions.java`](app/src/main/java/com/example/jnizero/JniZeroExtensions.java)。
+示例见 [`JniZeroExtensions.java`](app/src/full/java/com/example/jnizero/JniZeroExtensions.java)。
 
 跨 source set 的 token、任意类型对象数组转换、variant 专属 JNI 和 JAR/AAR 扫描尚不支持。
 声明错误会在生成阶段指出源码路径、行和列。

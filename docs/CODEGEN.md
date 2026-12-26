@@ -40,12 +40,15 @@ emitter 处理方法调用、转换及指针生命周期。C++ 宏的续行符�
 
    ```bash
    ./gradlew :app:verifyJniZeroGolden
+   ./gradlew -PjniZeroMinimal=true :app:verifyJniZeroGolden
    ./gradlew :libraries:jni-alpha:verifyJniZeroGolden
    ./gradlew :libraries:jni-beta:verifyJniZeroGolden
    ./gradlew :jni-zero-api:verifyJniZeroRuntimeGolden
    ```
 
 5. 生成协议有意变化时才运行 `updateJniZeroGolden`，并单独审阅生成文件 diff。
+   示例应用的完整模式使用 `app/src/test/jniZeroGolden`，精简模式使用
+   `app/src/test/jniZeroMinimalGolden`。更新精简模式时也要传入 `-PjniZeroMinimal=true`。
 
 涉及 JNI 类型或 C++ boundary 的改动还要运行 NDK compile fixtures 和设备类型矩阵，见
 [TESTING.md](TESTING.md)。

@@ -6,6 +6,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include <atomic>
 #include <memory>
@@ -29,7 +30,11 @@ void LogMessage(LogLev level,
                 const char* fmt,
                 ...) {
   char stack_buf[512];
+#if defined(JNI_ZERO_MINIMAL)
+  std::unique_ptr<char, decltype(&free)> large_buf(nullptr, &free);
+#else
   std::unique_ptr<char[]> large_buf;
+#endif
   char* log_msg = &stack_buf[0];
 
   // By default use a stack allocated buffer because most log messages are quite
@@ -56,8 +61,17 @@ void LogMessage(LogLev level,
     }
 
     max_len *= 4;
+#if defined(JNI_ZERO_MINIMAL)
+    char* next = static_cast<char*>(malloc(max_len));
+    if (!next) {
+      // Keep the truncated message in the previous buffer.
+      break;
+    }
+    large_buf.reset(next);
+#else
     large_buf.reset(new char[max_len]);
-    log_msg = &large_buf[0];
+#endif
+    log_msg = large_buf.get();
   }
 
   LogMessageCallback cb = g_log_callback.load(std::memory_order_relaxed);

@@ -4,7 +4,7 @@
 
 #include "third_party/jni_zero/jni_zero.h"
 
-#ifdef JNI_ZERO_ENABLE_TYPE_CONVERSIONS
+#if defined(JNI_ZERO_ENABLE_TYPE_CONVERSIONS) && !defined(JNI_ZERO_MINIMAL)
 #include <array>
 
 #include "third_party/jni_zero/default_conversions.h"
@@ -86,4 +86,4 @@ ScopedJavaLocalRef<jarray> ToJniArray<std::vector<bool>>(
   return jni_zero::NewArray(env, vec);
 }
 }  // namespace jni_zero
-#endif  // JNI_ZERO_ENABLE_TYPE_CONVERSIONS
+#endif  // defined(JNI_ZERO_ENABLE_TYPE_CONVERSIONS) && !defined(JNI_ZERO_MINIMAL)

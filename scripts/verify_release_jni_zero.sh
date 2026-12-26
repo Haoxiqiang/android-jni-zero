@@ -7,6 +7,10 @@ adb_executable=${1:-adb}
 release_apk=${2:-"$project_root/app/build/outputs/apk/release/app-release.apk"}
 component="com.example.jnizero/.MainActivity"
 window_dump="/sdcard/jni-zero-release-window.xml"
+expected="JNI Zero 156 extensions: passed"
+if [ "${JNI_ZERO_MINIMAL:-0}" = 1 ]; then
+  expected="JNI Zero minimal: passed"
+fi
 
 if [ ! -f "$release_apk" ]; then
   echo "Release APK not found: $release_apk" >&2
@@ -27,7 +31,7 @@ verify_load_order() {
     "$adb_executable" shell uiautomator dump "$window_dump" >/dev/null 2>&1 || true
     window_xml=$("$adb_executable" exec-out cat "$window_dump" 2>/dev/null || true)
     case "$window_xml" in
-      *"Java callback received: AGP"*"Native add(20, 22) = 42"*"Alpha multiply = 42"*"alpha:library"*"Beta subtract = 42"*"Beta media scale = 42"*"JNI Zero 156 extensions: passed"*)
+      *"Java callback received: AGP"*"Native add(20, 22) = 42"*"Alpha multiply = 42"*"alpha:library"*"Beta subtract = 42"*"Beta media scale = 42"*"$expected"*)
         return 0
         ;;
     esac

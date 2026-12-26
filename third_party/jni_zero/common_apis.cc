@@ -5,6 +5,7 @@
 #include "third_party/jni_zero/common_apis.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <type_traits>
 
@@ -28,13 +29,20 @@ struct SystemSymbol {
 
 template <SystemSymbol kClass>
 jclass GetSystemClass(JNIEnv* env) {
-  static const jclass clazz = [env] {
+  // System classes bypass the application ClassLoader. Publish only one
+  // global reference even if several threads resolve the class concurrently.
+  static std::atomic<jclass> cached = nullptr;
+  jclass clazz = cached.load(std::memory_order_acquire);
+  if (!clazz) {
     auto local = AdoptRef(env, env->FindClass(kClass.value));
     JNI_ZERO_CHECK(local);
     auto global = static_cast<jclass>(env->NewGlobalRef(local.obj()));
     JNI_ZERO_CHECK(global);
-    return global;
-  }();
+    if (cached.compare_exchange_strong(clazz, global, std::memory_order_acq_rel)) {
+      return global;
+    }
+    env->DeleteGlobalRef(global);
+  }
   return clazz;
 }
 
@@ -47,8 +55,10 @@ Result CallSystemInstance(JNIEnv* env,
                           Result (JNIEnv::*call)(jobject, jmethodID, ...),
                           jobject receiver,
                           Args... args) {
-  static const jmethodID method = MethodID::Get<MethodID::TYPE_INSTANCE>(
-      env, GetSystemClass<kClass>(env), kMethod.value, kDescriptor.value);
+  static std::atomic<jmethodID> cached_method = nullptr;
+  jmethodID method = MethodID::LazyGet<MethodID::TYPE_INSTANCE>(
+      env, GetSystemClass<kClass>(env), kMethod.value, kDescriptor.value,
+      &cached_method);
   if constexpr (std::is_void_v<Result>) {
     (env->*call)(receiver, method, args...);
     CheckException(env);
@@ -66,8 +76,9 @@ template <SystemSymbol kClass,
           typename... Args>
 ScopedJavaLocalRef<jobject> CallSystemStaticObject(JNIEnv* env, Args... args) {
   jclass clazz = GetSystemClass<kClass>(env);
-  static const jmethodID method = MethodID::Get<MethodID::TYPE_STATIC>(
-      env, clazz, kMethod.value, kDescriptor.value);
+  static std::atomic<jmethodID> cached_method = nullptr;
+  jmethodID method = MethodID::LazyGet<MethodID::TYPE_STATIC>(
+      env, clazz, kMethod.value, kDescriptor.value, &cached_method);
   auto result =
       AdoptRef(env, env->CallStaticObjectMethod(clazz, method, args...));
   if constexpr (kCheckException) {
@@ -283,9 +294,10 @@ ScopedJavaLocalRef<jobject> ToJavaDouble(JNIEnv* env, double val) {
 //
 
 bool ProcessIsIsolated(JNIEnv* env) {
-  static const jclass clazz = GetSystemClass<"android/os/Process">(env);
-  static const jmethodID method =
-      MethodID::Get<MethodID::TYPE_STATIC>(env, clazz, "isIsolated", "()Z");
+  jclass clazz = GetSystemClass<"android/os/Process">(env);
+  static std::atomic<jmethodID> cached_method = nullptr;
+  jmethodID method = MethodID::LazyGet<MethodID::TYPE_STATIC>(
+      env, clazz, "isIsolated", "()Z", &cached_method);
   const jboolean isolated = env->CallStaticBooleanMethod(clazz, method);
   CheckException(env);
   return isolated;

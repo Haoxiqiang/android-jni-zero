@@ -24,8 +24,17 @@ JNI_ZERO_COMPONENT_BUILD_EXPORT JNIEnv* AttachCurrentThread();
 // changed. AttachCurrentThread() doesn't regard underlying platform thread
 // name, but just resets it to "Thread-???". This function should be called
 // right after new thread is created if it is important to keep thread name.
+#if defined(JNI_ZERO_MINIMAL)
+// String literals require no std::string construction in minimal builds.
+JNI_ZERO_COMPONENT_BUILD_EXPORT JNIEnv* AttachCurrentThreadWithName(
+    const char* thread_name);
+inline JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name) {
+  return AttachCurrentThreadWithName(thread_name.c_str());
+}
+#else
 JNI_ZERO_COMPONENT_BUILD_EXPORT JNIEnv* AttachCurrentThreadWithName(
     const std::string& thread_name);
+#endif
 
 // Detaches the current thread from VM if it is attached.
 JNI_ZERO_COMPONENT_BUILD_EXPORT void DetachFromVM();

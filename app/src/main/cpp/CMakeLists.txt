@@ -17,12 +17,17 @@ if(DEFINED JNI_ZERO_TEST_HEADERS)
     message(DEBUG "JNI Zero compile-test headers: ${JNI_ZERO_TEST_HEADERS}")
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND ANDROID_ABI STREQUAL "arm64-v8a")
-    include("${CMAKE_CURRENT_LIST_DIR}/../../test/cpp/verify_jni_zero_compile_tests.cmake")
+add_library(jni_zero_demo SHARED native_bridge.cc)
+if(JNI_ZERO_MINIMAL)
+    target_sources(jni_zero_demo PRIVATE ../../minimal/cpp/extensions.cc)
+else()
+    target_sources(jni_zero_demo PRIVATE ../../full/cpp/extensions.cc)
 endif()
 
-add_library(jni_zero_demo SHARED native_bridge.cc)
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(NOT JNI_ZERO_MINIMAL AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        include("${CMAKE_CURRENT_LIST_DIR}/../../test/cpp/verify_jni_zero_compile_tests.cmake")
+    endif()
     target_sources(
         jni_zero_demo
         PRIVATE "${JNI_ZERO_INCLUDE_ROOT}/testdata/jni_zero/compile_test/standard_types.cc"

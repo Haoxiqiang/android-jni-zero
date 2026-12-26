@@ -3,6 +3,8 @@ plugins {
     id("dev.chromium.jni-zero")
 }
 
+val jniZeroMinimal = providers.gradleProperty("jniZeroMinimal").orNull.toBoolean()
+
 android {
     namespace = "dev.chromium.jnizero.alpha"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -18,7 +20,8 @@ android {
             cmake {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                    "-DANDROID_STL=c++_shared",
+                    if (jniZeroMinimal) "-DANDROID_STL=none" else "-DANDROID_STL=c++_shared",
+                    "-DJNI_ZERO_MINIMAL=${if (jniZeroMinimal) "ON" else "OFF"}",
                 )
                 cppFlags("-std=c++20")
             }

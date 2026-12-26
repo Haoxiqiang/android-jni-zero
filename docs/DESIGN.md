@@ -62,6 +62,25 @@ Java 句柄会检查失效状态。C++→Java 的 `JniPtr` 短借用在回调结
 R8 所需 keep rules 来自 vendored `proguard.flags`；Android library 会把它注册为
 consumer ProGuard rules。
 
+## libc++ 依赖与精简模式
+
+两种模式都由 `libjni_zero_runtime.so` 持有 VM 和 ClassLoader。完整模式默认链接
+`libc++_shared.so`。精简模式仍使用 NDK 的 C++20 头文件来编译模板、原子操作和
+引用包装类，链接时不引入静态或动态 libc++。
+
+仓库内各模块读取 `-PjniZeroMinimal=true`，将 `ANDROID_STL=none` 和
+`JNI_ZERO_MINIMAL=ON` 传给 CMake。精简版 Prefab 附带
+[`jni_zero_minimal.cmake`](../jni-zero-runtime/src/main/cpp/jni_zero_minimal.cmake)。
+插件生成的 manifest 在导入 runtime 后，把它的编译和链接选项传递给业务 target。
+这会影响同一 target 内的全部 C++ 源文件，包括手写的业务实现。
+
+精简运行时用 pthread 保护指针 hook，用 C 分配函数处理类名和长日志。两种模式均通过
+原子缓存发布系统类和方法 ID，避免函数内静态对象的动态初始化依赖 C++ ABI 守卫函数。
+精简模式省略 `default_conversions.cc`，保留基本类型装箱和拆箱。生成器仍按 Java
+注解生成调用，依赖默认容器转换的绑定会在编译 C++ 时失败。
+
+接入步骤见 [精简模式](../README.md#精简模式)，验证方式见 [测试说明](TESTING.md#精简模式)。
+
 ## 固定约束
 
 - 插件当前只接受 AGP `9.5.3`。AGP 没有公开的 task-backed native include API，因此

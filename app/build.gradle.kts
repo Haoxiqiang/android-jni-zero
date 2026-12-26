@@ -3,6 +3,8 @@ plugins {
     id("dev.chromium.jni-zero")
 }
 
+val jniZeroMinimal = providers.gradleProperty("jniZeroMinimal").orNull.toBoolean()
+
 dependencies {
     implementation(project(":jni-zero-runtime"))
     implementation(project(":libraries:jni-alpha"))
@@ -49,7 +51,8 @@ android {
             cmake {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                    "-DANDROID_STL=c++_shared",
+                    if (jniZeroMinimal) "-DANDROID_STL=none" else "-DANDROID_STL=c++_shared",
+                    "-DJNI_ZERO_MINIMAL=${if (jniZeroMinimal) "ON" else "OFF"}",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.path}",
                     "-DJNI_ZERO_TEST_HEADERS=${jniZeroCompileTestHeaders.path}",
                 )
@@ -84,16 +87,25 @@ android {
         }
     }
 
-    sourceSets.named("debug") {
-        java.directories.add(rootProject.file("testdata/jni_zero/compile_test").path)
+    if (!jniZeroMinimal) {
+        sourceSets.named("debug") {
+            java.directories.add(rootProject.file("testdata/jni_zero/compile_test").path)
+        }
     }
 }
 
 jniZero {
     nativeLibrary("jni_zero_demo")
-    compileTestSourceDirectory.set(
-        rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"),
-    )
+    sourceSet("main") {
+        javaSources(if (jniZeroMinimal) "src/minimal/java" else "src/full/java")
+    }
+    if (jniZeroMinimal) {
+        goldenDirectory.set(layout.projectDirectory.dir("src/test/jniZeroMinimalGolden"))
+    } else {
+        compileTestSourceDirectory.set(
+            rootProject.layout.projectDirectory.dir("testdata/jni_zero/compile_test"),
+        )
+    }
 }
 
 // Compile both generated proxies and the debug-only fixtures with strict Java diagnostics.

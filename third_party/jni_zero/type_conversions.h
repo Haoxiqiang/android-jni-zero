@@ -15,7 +15,9 @@
 
 #include "third_party/jni_zero/java_refs.h"
 
+#if !defined(JNI_ZERO_MINIMAL) && !defined(JNI_ZERO_ENABLE_TYPE_CONVERSIONS)
 #define JNI_ZERO_ENABLE_TYPE_CONVERSIONS 1
+#endif
 
 namespace jni_zero {
 
@@ -136,6 +138,11 @@ inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, T* value) {
 }
 
 #undef JNI_ZERO_CONVERSION_FAILED_MSG
+#if defined(JNI_ZERO_MINIMAL)
+#define JNI_ZERO_CONVERSION_FAILED_MSG(name)                              \
+  "Failed to find a " name " specialization. JNI_ZERO_MINIMAL disables " \
+  "the default container conversions."
+#else
 #define JNI_ZERO_CONVERSION_FAILED_MSG(name)                             \
   "Failed to find a " name                                               \
   " specialization for the given type.\n"                                \
@@ -144,6 +151,7 @@ inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, T* value) {
   "jni_zero/type_conversions.h.\n"                                       \
   "If this error is from a non-generated call, ensure that there "       \
   "exists an #include for jni_zero/default_conversions.h."
+#endif
 
 // Base template that is resolved only when other specializations are missing.
 template <typename T>

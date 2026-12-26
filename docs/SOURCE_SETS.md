@@ -54,6 +54,11 @@ sourceSet("media") {
 
 当前所有 JNI source sets 对全部 variants 生效。
 
+示例应用在同一个 `main` source set 中保留 `src/main/java`，并根据
+`-PjniZeroMinimal=true` 选择 `src/minimal/java`，默认选择 `src/full/java`。
+这两个目录各自声明 `JniZeroExtensions`，每次构建只加入一个。CMake 为
+`jni_zero_demo` 选择对应目录的 `cpp/extensions.cc`。该选择同时作用于 Debug 和 Release。
+
 ## 配置限制
 
 - 名称以字母开头，只使用字母、数字、`_` 和 `-`。

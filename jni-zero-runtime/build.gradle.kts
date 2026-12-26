@@ -2,6 +2,8 @@ plugins {
     id("com.android.library")
 }
 
+val jniZeroMinimal = providers.gradleProperty("jniZeroMinimal").orNull.toBoolean()
+
 val jniZeroDir = layout.projectDirectory.dir("../third_party/jni_zero")
 val runtimeHeaderDir = layout.buildDirectory.dir("generated/jniZero/runtime/headers")
 val prefabHeaderDir = layout.buildDirectory.dir("generated/jniZero/prefab/include")
@@ -28,6 +30,9 @@ val stageJniZeroPrefabHeaders = tasks.register<Sync>("stageJniZeroPrefabHeaders"
         include("*.h")
         into("third_party/jni_zero")
     }
+    if (jniZeroMinimal) {
+        from("src/main/cpp/jni_zero_minimal.cmake")
+    }
     into(prefabHeaderDir)
 }
 
@@ -46,7 +51,8 @@ android {
             cmake {
                 arguments(
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                    "-DANDROID_STL=c++_shared",
+                    if (jniZeroMinimal) "-DANDROID_STL=none" else "-DANDROID_STL=c++_shared",
+                    "-DJNI_ZERO_MINIMAL=${if (jniZeroMinimal) "ON" else "OFF"}",
                     "-DJNI_ZERO_ROOT=${jniZeroDir.asFile.path}",
                     "-DJNI_ZERO_RUNTIME_HEADERS=${runtimeHeaderDir.get().asFile.path}",
                 )

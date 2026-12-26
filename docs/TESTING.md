@@ -26,6 +26,21 @@
   :libraries:jni-beta:check
 ```
 
+## 精简模式
+
+```bash
+./gradlew -PjniZeroMinimal=true :app:assembleDebug :app:assembleRelease :app:check
+JNI_ZERO_MINIMAL=1 ./scripts/verify_shared_jni_runtime.sh
+JNI_ZERO_MINIMAL=1 ANDROID_SERIAL=emulator-5554 ./scripts/verify_release_jni_zero.sh "$ANDROID_HOME/platform-tools/adb"
+```
+
+精简示例使用独立的 golden，跳过依赖 STL 的完整模式编译矩阵。产物检查遍历 APK 内
+每个 ABI 的动态库，检查 libc++ 打包、动态依赖和常见的未定义 C++ 运行时符号。
+共享库导出和业务库链接关系默认检查 `arm64-v8a`，可用 `JNI_ZERO_VERIFY_ABI` 指定其他 ABI。
+检查静态链接时还应核对目标的链接命令，确认包含 `-nostdlib++` 且未显式链接 `libc++_static.a`。
+设备测试覆盖两种加载顺序、原生线程附加、Java 回调、整数装箱与拆箱。
+验证完整模式前先去掉 `-PjniZeroMinimal=true` 重新构建。
+
 ## 覆盖层次
 
 | 层次 | 检查内容 |
@@ -85,8 +100,9 @@ ANDROID_SERIAL=emulator-5554 ./scripts/verify_release_jni_zero.sh "$ANDROID_SDK_
 ./scripts/verify_shared_jni_runtime.sh
 ```
 
-CI 固定 JDK 17、SDK 37.1、NDK `28.2.13676358` 和 CMake `3.22.1`，使用 arm64-v8a 构建，
-并额外验证 configuration cache 复用。
+CI 固定 JDK 17、SDK 37.1、NDK `28.2.13676358` 和 CMake `3.22.1`。完整模式构建
+`arm64-v8a` 并验证 configuration cache 复用。精简模式构建 NDK 默认的四个 ABI，
+检查 Debug 和 Release APK 的依赖。两种模式都检查 arm64-v8a 的 16 KB 对齐。
 
 外部消费工程使用独立的 Gradle 根目录，将 API 和运行库映射到仓库中的模块。
 以下命令验证两个库、多个源集和 x86_64 ABI。设备脚本要求显式指定 ANDROID_SERIAL。

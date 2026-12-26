@@ -12,6 +12,12 @@
 #include <mutex>
 #include <type_traits>
 
+#if defined(JNI_ZERO_MINIMAL)
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#endif
+
 #include "third_party/jni_zero/generate_jni/JniPtrImpl_jni.h"
 #include "third_party/jni_zero/generate_jni/JniRawPtrImpl_jni.h"
 #include "third_party/jni_zero/generate_jni/JniUniquePtrImpl_jni.h"
@@ -49,7 +55,20 @@ RawPtrReleaseFn g_raw_ptr_release_fn = nullptr;
 
 namespace {
 
+#if defined(JNI_ZERO_MINIMAL)
+// Use the header-only lock_guard with a mutex owned by Android's libc.
+class RawPtrHooksMutex {
+ public:
+  void lock() { JNI_ZERO_CHECK(pthread_mutex_lock(&mutex_) == 0); }
+  void unlock() { JNI_ZERO_CHECK(pthread_mutex_unlock(&mutex_) == 0); }
+
+ private:
+  pthread_mutex_t mutex_ = PTHREAD_MUTEX_INITIALIZER;
+};
+RawPtrHooksMutex g_raw_ptr_hooks_mutex;
+#else
 std::mutex g_raw_ptr_hooks_mutex;
+#endif
 std::atomic<bool> g_raw_ptr_hooks_locked = false;
 
 void LockRawPtrHooks() {
@@ -84,12 +103,16 @@ std::atomic<jobject> g_class_loader = nullptr;
 void (*g_exception_handler_callback)(JNIEnv*) = nullptr;
 
 jclass LoadClass(JNIEnv* env, jobject class_loader, const char* class_name) {
-  static const jmethodID load_class = [env] {
+  // Match generated JNI call sites and avoid C++ local static guard functions.
+  static std::atomic<jmethodID> cached_method = nullptr;
+  jmethodID load_class = cached_method.load(std::memory_order_acquire);
+  if (!load_class) {
     auto clazz = jni_zero::AdoptRef(env, env->FindClass("java/lang/ClassLoader"));
     JNI_ZERO_CHECK(clazz);
-    return MethodID::Get<MethodID::TYPE_INSTANCE>(
-        env, clazz.obj(), "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
-  }();
+    load_class = MethodID::LazyGet<MethodID::TYPE_INSTANCE>(
+        env, clazz.obj(), "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;",
+        &cached_method);
+  }
   auto j_class_name = jni_zero::AdoptRef(env, env->NewStringUTF(class_name));
   if (!j_class_name) {
     return nullptr;
@@ -146,11 +169,16 @@ JNIEnv* AttachCurrentThread() {
   return env;
 }
 
-JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name) {
+#if defined(JNI_ZERO_MINIMAL)
+JNIEnv* AttachCurrentThreadWithName(const char* thread_name) {
+#else
+JNIEnv* AttachCurrentThreadWithName(const std::string& name) {
+  const char* thread_name = name.c_str();
+#endif
   JNI_ZERO_DCHECK(g_jvm);
   JavaVMAttachArgs args;
   args.version = JNI_VERSION_1_2;
-  args.name = const_cast<char*>(thread_name.c_str());
+  args.name = const_cast<char*>(thread_name);
   args.group = nullptr;
   JNIEnv* env = nullptr;
 #if defined(JNI_ZERO_IS_ROBOLECTRIC)
@@ -393,9 +421,18 @@ jclass GetClassInternal(JNIEnv* env, const char* class_name) {
   }
 
   // This code should be hit only before (or during) InitVM().
+#if defined(JNI_ZERO_MINIMAL)
+  char* slash_name = strdup(class_name);
+  JNI_ZERO_CHECK(slash_name);
+  std::replace(slash_name, slash_name + strlen(slash_name), '.', '/');
+  jclass clazz = env->FindClass(slash_name);
+  free(slash_name);
+  return clazz;
+#else
   std::string slash_name(class_name);
   std::replace(slash_name.begin(), slash_name.end(), '.', '/');
   return env->FindClass(slash_name.c_str());
+#endif
 }
 
 jclass LazyGetClass(JNIEnv* env,

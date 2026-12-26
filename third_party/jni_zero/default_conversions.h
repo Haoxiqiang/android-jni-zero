@@ -7,16 +7,19 @@
 #ifndef JNI_ZERO_DEFAULT_CONVERSIONS_H_
 #define JNI_ZERO_DEFAULT_CONVERSIONS_H_
 
+#if !defined(JNI_ZERO_MINIMAL)
 #include <optional>
 #include <tuple>
 #include <type_traits>
 #include <vector>
+#endif
 
 #include "third_party/jni_zero/common_apis.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace jni_zero {
 
+#if !defined(JNI_ZERO_MINIMAL)
 #define DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(T)                                 \
   template <>                                                                  \
   JNI_ZERO_COMPONENT_BUILD_EXPORT std::vector<T> FromJniArray<std::vector<T>>( \
@@ -263,6 +266,7 @@ inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
   auto array = jni_zero::AdoptRef(env, j_array);
   return ArrayToMap(env, array);
 }
+#endif  // !defined(JNI_ZERO_MINIMAL)
 
 // Specializations for primitive types to handle their Java boxed equivalents.
 

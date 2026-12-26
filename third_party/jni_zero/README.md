@@ -35,7 +35,13 @@ Build metadata: `proguard.flags`, `LICENSE`, and `REVISION`.
   dependencies.
 - `JNI_OnLoad` initializes the shared runtime and captures the application class
   loader for callbacks that first run on native-created threads.
-- The boolean vector converter treats null and empty arrays as empty vectors,
+- Both modes cache system classes and method IDs atomically to avoid C++ local
+  static initialization guards. Keep system lookups independent of the app loader.
+- `JNI_ZERO_MINIMAL` keeps the NDK C++20 headers and drops the libc++ link
+  dependency. Preserve the pthread lock, C allocation paths, and the thread-name
+  overload taking `const char*`. Primitive boxing remains available without
+  `default_conversions.cc`.
+- In full mode the boolean vector converter treats null and empty arrays as empty vectors,
   matching the other primitive vector converters.
 - Borrowed `JniRawPtr` values require the native owner to keep the object alive
   throughout the borrow. Optional `SetRawPtrHooks()` must be installed before
@@ -52,5 +58,6 @@ Build metadata: `proguard.flags`, `LICENSE`, and `REVISION`.
 4. Run `./gradlew --offline :app:assembleDebug :app:lintDebug`.
 5. Inspect generated Java/header changes. Treat unexpected binding or exported
    symbol changes as an API change requiring review.
-6. If the runtime changed, repeat the device/emulator bidirectional JNI check and
-   16 KB alignment check before marking the update complete.
+6. If the runtime changed, run the device and 16 KB alignment checks in both
+   modes. Follow the [minimal build and dependency checks](../../docs/TESTING.md#精简模式)
+   to catch new libc++ dependencies after an upstream update.
